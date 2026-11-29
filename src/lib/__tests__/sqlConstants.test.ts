@@ -19,8 +19,9 @@ describe("app time constants match the SQL", () => {
   it("join, leave and cancel cutoffs all use JOIN_GRACE_MINUTES", () => {
     const cutoffs = [
       ...minutesIn(joins, /now\(\) - interval '(\d+) minutes' </g),        // join insert policy
-      ...minutesIn(joins, /> now\(\) - interval '(\d+) minutes'/g),        // leave policy
-      ...minutesIn(requests, /> now\(\) - interval '(\d+) minutes'/g),     // cancel policy
+      // leave_request_as(): once for a requester (cancel/handover), once for a joiner (leave)
+      ...minutesIn(joins, /<= now\(\) - interval '(\d+) minutes'/g),
+      ...minutesIn(requests, /now\(\) - interval '(\d+) minutes'/g),       // none since 2026-11-28; any new one must match too
     ];
     expect(cutoffs).toHaveLength(3);
     expect(cutoffs.every((m) => m === JOIN_GRACE_MINUTES)).toBe(true);

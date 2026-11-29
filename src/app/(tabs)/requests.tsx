@@ -130,7 +130,7 @@ function RoomSection({ group, open, onToggle, onOpenOnMap, onLayout }: {
 function RequestRow({ request }: { request: PrayerRequest }) {
   const {
     now, gender, counts, myRequestId, myJoinedId, doneId, markDone,
-    handleJoin, cancelRequest, leaveRequest, busy,
+    handleJoin, leaveAction, leaveRequest, busy,
   } = useSharedRequests();
 
   const isMine = request.id === myRequestId;
@@ -138,19 +138,9 @@ function RequestRow({ request }: { request: PrayerRequest }) {
   const inProgress = isInProgress(request.start_time, now);
   const joiners = counts[request.id] ?? 0; // counts holds joiners only
 
-  // Same warnings as the panel. A list has no room for an in-panel confirm, so use an alert.
-  // Cancel only warns when someone joined; with no joiners, cancelling affects nobody.
-  const confirmCancel = () => {
-    if (joiners === 0) {
-      cancelRequest();
-      return;
-    }
-    Alert.alert("Cancel your request?", `You're cancelling on ${otherPerson(gender)}. Be considerate of others' time.`, [
-      { text: "No", style: "cancel" },
-      { text: "Yes", style: "destructive", onPress: cancelRequest },
-    ]);
-  };
-
+  // Same warning as the panel. A list has no room for an in-panel confirm, so use an alert.
+  // Asked before leaving others behind (a joiner, or a requester handing over); a requester
+  // alone cancels straight away, since nobody else is affected.
   const confirmLeave = () => {
     Alert.alert("Leave this request?", `Remember, ${otherPerson(gender)} is expecting you.`, [
       { text: "No", style: "cancel" },
@@ -170,9 +160,12 @@ function RequestRow({ request }: { request: PrayerRequest }) {
       </Pressable>
     );
   } else if (isMine) {
+    // With joiners, leaving hands the request over to the earliest one (leaveAction in useRequests).
+    const kind = leaveAction;
     action = (
-      <Pressable style={[styles.actionButton, styles.redButton, busy && styles.busyButton]} disabled={busy} onPress={confirmCancel}>
-        <Text style={styles.actionText}>Cancel</Text>
+      <Pressable style={[styles.actionButton, styles.redButton, busy && styles.busyButton]} disabled={busy}
+        onPress={kind === "leave" ? confirmLeave : leaveRequest}>
+        <Text style={styles.actionText}>{kind === "leave" ? "Leave" : "Cancel"}</Text>
       </Pressable>
     );
   } else if (isJoined) {

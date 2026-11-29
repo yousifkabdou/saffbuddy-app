@@ -138,14 +138,15 @@ select pg_temp.check('O16 m2 joins m1''s request', 'ok:1',
   pg_temp.attempt(pg_temp.u('m2'), format('insert into public.joiners values (%L, %L)', pg_temp.u('m2'), pg_temp.request_of(pg_temp.u('m1')))));
 select pg_temp.check('O17 check_for_member_request returns the joined request', 'true',
   (pg_temp.value_as(pg_temp.u('m2'), 'select public.check_for_member_request()') = pg_temp.request_of(pg_temp.u('m1'))::text)::text);
-select pg_temp.check('O18 NEGATIVE: requester cannot remove (kick) their joiners', 'ok:0',
+-- Since 2026-11-28 clients have no delete grant: these are refused outright.
+select pg_temp.check('O18 NEGATIVE: requester cannot remove (kick) their joiners', 'error',
   pg_temp.attempt(pg_temp.u('m1'), format('delete from public.joiners where request_id = %L', pg_temp.request_of(pg_temp.u('m1')))));
-select pg_temp.check('O19 NEGATIVE: another user cannot remove someone else''s join', 'ok:0',
+select pg_temp.check('O19 NEGATIVE: another user cannot remove someone else''s join', 'error',
   pg_temp.attempt(pg_temp.u('m3'), format('delete from public.joiners where member = %L', pg_temp.u('m2'))));
 select pg_temp.admin(format('insert into public.requests (room_id, requester, gender, start_time) values (%L, %L, ''Men'', now() + interval ''20 minutes'')', pg_temp.room('050'), pg_temp.u('m3')));
 select pg_temp.check('O20 NEGATIVE: cannot join a second request while joined', 'error',
   pg_temp.attempt(pg_temp.u('m2'), format('insert into public.joiners values (%L, %L)', pg_temp.u('m2'), pg_temp.request_of(pg_temp.u('m3')))));
-select pg_temp.check('O21 NEGATIVE: joiner cannot delete the request they joined', 'ok:0',
+select pg_temp.check('O21 NEGATIVE: joiner cannot delete the request they joined', 'error',
   pg_temp.attempt(pg_temp.u('m2'), format('delete from public.requests where id = %L', pg_temp.request_of(pg_temp.u('m1')))));
 
 -- The app picks its message from the error code (actionErrorMessage in src/lib/errors.ts):
@@ -183,11 +184,10 @@ select pg_temp.check('O25 NEGATIVE: direct insert at 46 min 1 s is refused', 'er
 select pg_temp.admin(format('insert into public.requests (room_id, requester, gender, start_time) values (%L, %L, ''Men'', now() - interval ''110 seconds'')', pg_temp.room('050'), pg_temp.u('x1')));
 select pg_temp.check('O26 join just before the cutoff works', 'ok:1',
   pg_temp.attempt(pg_temp.u('x2'), format('insert into public.joiners values (%L, %L)', pg_temp.u('x2'), pg_temp.request_of(pg_temp.u('x1')))));
-select pg_temp.check('O27 leave just before the cutoff works', 'ok:1',
-  pg_temp.attempt(pg_temp.u('x2'), format('delete from public.joiners where member = %L', pg_temp.u('x2'))));
-select pg_temp.check('O28 cancel just before the cutoff works', 'ok:1',
-  -- By id, like the app (useRequests.ts): users can't filter on requester, they have no select on it.
-  pg_temp.attempt(pg_temp.u('x1'), format('delete from public.requests where id = %L', pg_temp.request_of(pg_temp.u('x1')))));
+select pg_temp.check('O27 leave just before the cutoff works', 'left',
+  pg_temp.value_as(pg_temp.u('x2'), 'select public.leave_request()'));
+select pg_temp.check('O28 cancel just before the cutoff works', 'cancelled',
+  pg_temp.value_as(pg_temp.u('x1'), 'select public.leave_request()'));
 
 
 /* ---------- Realtime: a user with no profile hears nothing ---------- */

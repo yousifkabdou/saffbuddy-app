@@ -179,9 +179,10 @@ select pg_temp.check('R14 NEGATIVE: other gender cannot join it', 'error',
   pg_temp.attempt(pg_temp.u('w1'), format('insert into public.joiners values (%L, %L)', pg_temp.u('w1'), pg_temp.request_of(pg_temp.u('m1')))));
 select pg_temp.check('R15 NEGATIVE: other gender gets no count for it', 'ok:0',
   pg_temp.attempt(pg_temp.u('w1'), format('select * from public.request_count() where request_id = %L', pg_temp.request_of(pg_temp.u('m1')))));
-select pg_temp.check('R16 NEGATIVE: other gender cannot delete it', 'ok:0',
+-- Since 2026-11-28 clients have no delete grant at all (Leave/Cancel go through leave_request()).
+select pg_temp.check('R16 NEGATIVE: other gender cannot delete it', 'error',
   pg_temp.attempt(pg_temp.u('w1'), format('delete from public.requests where id = %L', pg_temp.request_of(pg_temp.u('m1')))));
-select pg_temp.check('R17 NEGATIVE: same gender cannot delete someone else''s request', 'ok:0',
+select pg_temp.check('R17 NEGATIVE: same gender cannot delete someone else''s request', 'error',
   pg_temp.attempt(pg_temp.u('m2'), format('delete from public.requests where id = %L', pg_temp.request_of(pg_temp.u('m1')))));
 select pg_temp.check('R18 same gender joins it', 'ok:1',
   pg_temp.attempt(pg_temp.u('m2'), format('insert into public.joiners values (%L, %L)', pg_temp.u('m2'), pg_temp.request_of(pg_temp.u('m1')))));
@@ -204,19 +205,24 @@ select pg_temp.check('R25 NEGATIVE: trigger refuses a request for someone who ha
 select pg_temp.check('R26 NEGATIVE: trigger refuses a join for someone holding a request', 'error',
   pg_temp.admin(format('insert into public.joiners values (%L, %L)', pg_temp.u('m1'), pg_temp.request_of(pg_temp.u('m1')))));
 
--- Before the cutoff, Leave and Cancel work.
+-- Before the cutoff, Leave and Cancel work (through leave_request(); handover is in handover_checks.sql).
+-- "select 1 where ... = 'x'" returns ok:1 only if leave_request() returned x.
 select pg_temp.check('R27 joiner leaves before the cutoff', 'ok:1',
-  pg_temp.attempt(pg_temp.u('m2'), format('delete from public.joiners where member = %L', pg_temp.u('m2'))));
-select pg_temp.check('R28 requester cancels before the cutoff', 'ok:1',
-  pg_temp.attempt(pg_temp.u('m1'), format('delete from public.requests where id = %L', pg_temp.request_of(pg_temp.u('m1')))));
+  pg_temp.attempt(pg_temp.u('m2'), 'select 1 where public.leave_request() = ''left'''));
+select pg_temp.check('R28 requester (now alone) cancels before the cutoff', 'ok:1',
+  pg_temp.attempt(pg_temp.u('m1'), 'select 1 where public.leave_request() = ''cancelled'''));
 
 -- After the cutoff (m3's request started 3 minutes ago, m4 joined), they're refused.
 select pg_temp.admin(format('insert into public.requests (room_id, requester, gender, start_time) values (%L, %L, ''Men'', now() - interval ''3 minutes'')', pg_temp.room('057'), pg_temp.u('m3')));
 select pg_temp.admin(format('insert into public.joiners values (%L, %L)', pg_temp.u('m4'), pg_temp.request_of(pg_temp.u('m3'))));
-select pg_temp.check('R29 NEGATIVE: joiner cannot leave after the cutoff', 'ok:0',
-  pg_temp.attempt(pg_temp.u('m4'), format('delete from public.joiners where member = %L', pg_temp.u('m4'))));
-select pg_temp.check('R30 NEGATIVE: requester cannot cancel after the cutoff', 'ok:0',
-  pg_temp.attempt(pg_temp.u('m3'), format('delete from public.requests where id = %L', pg_temp.request_of(pg_temp.u('m3')))));
+select pg_temp.check('R29 NEGATIVE: joiner cannot leave after the cutoff', 'ok:1',
+  pg_temp.attempt(pg_temp.u('m4'), 'select 1 where public.leave_request() = ''too_late'''));
+select pg_temp.check('R29b NEGATIVE: ...and is still joined', '1',
+  (select count(*) from public.joiners where member = pg_temp.u('m4'))::text);
+select pg_temp.check('R30 NEGATIVE: requester cannot leave (hand over) after the cutoff', 'ok:1',
+  pg_temp.attempt(pg_temp.u('m3'), 'select 1 where public.leave_request() = ''too_late'''));
+select pg_temp.check('R30b NEGATIVE: ...and still holds the request', '1',
+  (select count(*) from public.requests where requester = pg_temp.u('m3'))::text);
 select pg_temp.check('R31 NEGATIVE: cannot join after the cutoff', 'error',
   pg_temp.attempt(pg_temp.u('m5'), format('insert into public.joiners values (%L, %L)', pg_temp.u('m5'), pg_temp.request_of(pg_temp.u('m3')))));
 

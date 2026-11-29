@@ -4,6 +4,7 @@ import { colors } from "@/theme";
 import PrayerCountdown from "@/components/PrayerCountdown";
 import { useSharedRequests } from "@/context/RequestsContext";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { PrayerRequest } from "@/data/request";
 import { Room } from "@/data/room";
 import { openDirections } from "@/lib/directions";
 import { formatTime, freeAgainAt, isExpired, isInProgress, START_OFFSETS } from "@/lib/requestTime";
@@ -43,13 +44,13 @@ export default function Index() {
   const lastPress = useRef<{ roomId: string; at: number } | null>(null);
   // Request data, the clock and Done live in RequestsProvider (tabs layout) so every tab shares one copy.
   const {
-    rooms, gender, now, requests, counts, markDone,
+    rooms, gender, now, requests, markDone,
     myRequestRoom, myJoinedRoom, activeRequestRow, activeJoinedRow, finishingRow,
-    postRequest, cancelRequest, leaveRequest, loadRequests, loadJoins, busy, loaded,
-    openRoomId, setOpenRoomId, setFocusRoomId, showToast,
+    postRequest, leaveAction, leaveRequest, loadRequests, loadJoins, busy, loaded,
+    openRoomId, setOpenRoomId, setFocusRoomId, showToast, explainAlreadyInRequest,
   } = useSharedRequests();
   const router = useRouter();
-  const [panelMode, setPanelMode] = useState<"buttons" | "picker" | "cancel" | "leave">("buttons");
+  const [panelMode, setPanelMode] = useState<"buttons" | "picker" | "leave">("buttons");
   // Location (docs/adr/0002): the map draws the blue dot. The latest position is kept in a ref,
   // in memory only, so the recenter button can move the map. Never put it in state/context,
   // log it, or send it anywhere.
@@ -111,13 +112,21 @@ export default function Index() {
     return Object.fromEntries(northToSouth.map((r, i) => [r.id, i + 1]));
   }, [rooms]);
 
-  // A Cancel/Leave confirm only makes sense while that request can still be cancelled or left.
-  // If it starts (or disappears) while the confirm is open, show the buttons again, which now
-  // offer Done. Worked out on every render from the clock, so no effect is needed.
-  const canCancel = activeRequestRow !== undefined && !isInProgress(activeRequestRow.start_time, now);
-  const canLeave = activeJoinedRow !== undefined && !isInProgress(activeJoinedRow.start_time, now);
-  const mode =
-    (panelMode === "cancel" && !canCancel) || (panelMode === "leave" && !canLeave) ? "buttons" : panelMode;
+  // The panel only offers Leave/Cancel/Done/Finishing for the user's request in the room it's at.
+  // Every other room shows Request, which explains what to do first, the same way Join does.
+  // Otherwise any room's panel would let the user leave a request somewhere else.
+  const inThisRoom = (row: PrayerRequest | undefined) =>
+    row !== undefined && row.room_id === selectedRoom?.id ? row : undefined;
+  const hereRequestRow = inThisRoom(activeRequestRow);
+  const hereJoinedRow = inThisRoom(activeJoinedRow);
+  const hereFinishingRow = inThisRoom(finishingRow);
+
+  // The Leave confirm only makes sense while the user's request can still be left. If it starts
+  // (or disappears) while the confirm is open, show the buttons again, which now offer Done.
+  // Worked out on every render from the clock, so no effect is needed.
+  const leavingRow = hereRequestRow ?? hereJoinedRow;
+  const canLeave = leavingRow !== undefined && !isInProgress(leavingRow.start_time, now);
+  const mode = panelMode === "leave" && !canLeave ? "buttons" : panelMode;
 
   // Whether the selected room has any requests that haven't expired, for the "Check current requests" link.
   // Checked against the clock (not just the list) so the link disappears once the last one expires.
@@ -272,22 +281,9 @@ export default function Index() {
           </Pressable>}
         </View>
 
-        {mode === "cancel" ?
-        <View style={styles.actions}>
-          <View style={styles.confirmTextBox}>
-            <Text style={styles.confirmText}>Cancel your request?</Text>
-            <Text style={styles.warningText}>
-              You’re cancelling on {otherPerson(gender)}. Be considerate of others’ time.
-            </Text>
-          </View>
-          <Pressable style={styles.confirmYes} disabled={busy} onPress={() => { setPanelMode("buttons"); cancelRequest(); }}>
-            <Text style={styles.timeText}>Yes</Text>
-          </Pressable>
-          <Pressable style={styles.confirmNo} onPress={() => setPanelMode("buttons")}>
-            <Text style={styles.confirmNoText}>No</Text>
-          </Pressable>
-        </View>
-        : mode === "leave" ?
+        {/* Confirm before leaving others behind: a joiner leaving, or a requester handing over.
+            A requester alone cancels without asking (nobody else is affected). */}
+        {mode === "leave" ?
         <View style={styles.actions}>
           <View style={styles.confirmTextBox}>
             <Text style={styles.confirmText}>Leave this request?</Text>
@@ -322,52 +318,54 @@ export default function Index() {
           </Pressable>
           {/* Once a request is in progress, the prayer is happening: "Done" ends it with no warning.
               Done only hides it here; deleting would lose it from the tally. */}
-          {activeRequestRow && isInProgress(activeRequestRow.start_time, now) ?
-          <Pressable style={[styles.requestButton, styles.doneButton]} onPress={() => markDone(activeRequestRow.id)}>
+          {hereRequestRow && isInProgress(hereRequestRow.start_time, now) ?
+          <Pressable style={[styles.requestButton, styles.doneButton]} onPress={() => markDone(hereRequestRow.id)}>
             <Text style={styles.cancelTitle} numberOfLines={1}>Done</Text>
             <Text style={styles.cancelDetail} numberOfLines={1}>
-              {myRequestRoom?.building} · {formatTime(activeRequestRow.start_time)}
+              {myRequestRoom?.building} · {formatTime(hereRequestRow.start_time)}
             </Text>
           </Pressable>
-          : activeRequestRow ?
+          : hereRequestRow ?
           <Pressable
             style={[styles.requestButton, styles.cancelButton, busy && styles.busyButton]}
             disabled={busy}
-            // Only warn when someone joined; with no joiners, cancelling affects nobody.
-            onPress={() => ((counts[activeRequestRow.id] ?? 0) > 0 ? setPanelMode("cancel") : cancelRequest())}>
-            <Text style={styles.cancelTitle} numberOfLines={1}>Cancel to start a new request</Text>
+            onPress={() => (leaveAction === "leave" ? setPanelMode("leave") : leaveRequest())}>
+            <Text style={styles.cancelTitle} numberOfLines={1}>
+              {/* With joiners, leaving hands it over to the earliest one */}
+              {leaveAction === "leave" ? "Leave request" : "Cancel to start a new request"}
+            </Text>
             <Text style={styles.cancelDetail} numberOfLines={1}>
-              {myRequestRoom?.building} · {formatTime(activeRequestRow.start_time)}
+              {myRequestRoom?.building} · {formatTime(hereRequestRow.start_time)}
             </Text>
           </Pressable>
-          : activeJoinedRow && isInProgress(activeJoinedRow.start_time, now) ?
-          <Pressable style={[styles.requestButton, styles.doneButton]} onPress={() => markDone(activeJoinedRow.id)}>
+          : hereJoinedRow && isInProgress(hereJoinedRow.start_time, now) ?
+          <Pressable style={[styles.requestButton, styles.doneButton]} onPress={() => markDone(hereJoinedRow.id)}>
             <Text style={styles.cancelTitle} numberOfLines={1}>Done</Text>
             <Text style={styles.cancelDetail} numberOfLines={1}>
-              {myJoinedRoom?.building} · {formatTime(activeJoinedRow.start_time)}
+              {myJoinedRoom?.building} · {formatTime(hereJoinedRow.start_time)}
             </Text>
           </Pressable>
-          : activeJoinedRow ?
+          : hereJoinedRow ?
           <Pressable style={[styles.requestButton, styles.cancelButton, busy && styles.busyButton]} disabled={busy} onPress={() => setPanelMode("leave")}>
             <Text style={styles.cancelTitle} numberOfLines={1}>Leave request</Text>
             <Text style={styles.cancelDetail} numberOfLines={1}>
-              {myJoinedRoom?.building} · {formatTime(activeJoinedRow.start_time)}
+              {myJoinedRoom?.building} · {formatTime(hereJoinedRow.start_time)}
             </Text>
           </Pressable>
-          : finishingRow ?
+          : hereFinishingRow ?
           // Waiting for the server to delete it. Tapping re-fetches; once it's gone,
           // myRequestId/myJoinedId come back null and the normal Request button returns.
           <Pressable style={[styles.requestButton, styles.finishingButton]} onPress={() => { loadRequests(); loadJoins(); }}>
             <Text style={styles.cancelTitle} numberOfLines={1}>Finishing up · tap to refresh</Text>
             <Text style={styles.cancelDetail} numberOfLines={1}>
-              You can request again from {formatTime(freeAgainAt(finishingRow.start_time))}
+              You can request again from {formatTime(freeAgainAt(hereFinishingRow.start_time))}
             </Text>
           </Pressable>
           :
           // Not offered until the first load is in (the user may already have a request that hasn't
           // arrived yet), nor while an action is on its way (a post shows the spinner here).
           <Pressable style={[styles.requestButton, (busy || !loaded) && styles.busyButton]}
-            disabled={busy || !loaded} onPress={() => setPanelMode("picker")}>
+            disabled={busy || !loaded} onPress={() => { if (!explainAlreadyInRequest("request")) setPanelMode("picker"); }}>
             {busy || !loaded
               ? <ActivityIndicator color={colors.paper} />
               : <Text style={styles.requestText}>Request</Text>}

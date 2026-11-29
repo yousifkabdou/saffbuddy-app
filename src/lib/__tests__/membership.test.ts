@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
 import { PrayerRequest } from "@/data/request";
-import { membership } from "@/lib/membership";
+import { leaveKind, membership } from "@/lib/membership";
 
 const MINUTE = 60 * 1000;
 const now = Date.UTC(2026, 10, 23, 18, 0); // fixed instant, so the tests don't depend on the real clock
@@ -51,5 +51,22 @@ describe("membership", () => {
 
   it("with nothing loaded, the user is in nothing", () => {
     expect(membership({ ...none, requests: [] }).finishingRow).toBeUndefined();
+  });
+});
+
+// The red button's wording follows what leave_request() (supabase/joins.sql) will do.
+describe("leaveKind", () => {
+  it("a requester alone cancels (the request is deleted for everyone)", () => {
+    expect(leaveKind(true, 0)).toBe("cancel");
+  });
+
+  it("a requester with joiners leaves (the earliest joiner takes over)", () => {
+    expect(leaveKind(true, 1)).toBe("leave");
+    expect(leaveKind(true, 3)).toBe("leave");
+  });
+
+  it("a joiner always leaves, whatever the count", () => {
+    expect(leaveKind(false, 0)).toBe("leave");
+    expect(leaveKind(false, 2)).toBe("leave");
   });
 });

@@ -1,6 +1,7 @@
 import { PrayerRequest } from "@/data/request";
 import { ALREADY_STARTED_ERROR, AppError, NOTHING_DELETED_ERROR, RequestAction } from "@/lib/errors";
 import { isOffline, OFFLINE_ERROR } from "@/lib/network";
+import { leaveKind } from "@/lib/membership";
 import { isInProgress } from "@/lib/requestTime";
 import { supabase } from "@/lib/supabase";
 import { RealtimeChannel } from "@supabase/supabase-js";
@@ -10,6 +11,9 @@ import { AppState } from "react-native";
 // How long to wait after a ping before refetching, so a burst of pings
 // (e.g. the cron job deleting several requests) causes one refetch, not several.
 const PING_DEBOUNCE_MS = 300;
+
+// What leave_request() (supabase/joins.sql) returns. null = the user wasn't in a request.
+type LeaveOutcome = "left" | "cancelled" | "handed_over" | "too_late" | null;
 
 // Request data and actions, shared by any screen that shows requests.
 // Panel/UI state (which room is open, picker vs. confirm) stays in the screen.
@@ -151,50 +155,39 @@ export function useRequests(
     return row !== undefined && isInProgress(row.start_time, Date.now());
   };
 
+  // What the red button does right now: "cancel" for a requester who's alone, "leave" for anyone
+  // else (src/lib/membership.ts). Worked out once here so every screen's wording and the error
+  // messages below agree.
+  const leaveAction = leaveKind(myRequestId !== null, myRequestId ? counts[myRequestId] ?? 0 : 0);
+
+  // Leave, Cancel and handover are one database call: leave_request() (supabase/joins.sql) looks at
+  // who the user is in the request right then. A requester with joiners hands it over to the
+  // earliest joiner, a requester alone cancels it, a joiner leaves. Clients can't delete rows
+  // directly, so the handover can't be skipped.
   const leaveRequest = () => runAction(async () => {
-    if (hasStarted(myJoinedId)) {
-      onActionError("leave", ALREADY_STARTED_ERROR);
-      return;
-    }
-    if (await isOffline()) return onActionError("leave", OFFLINE_ERROR);
-    const {data} = await supabase.auth.getSession();
-    const userId = data.session?.user.id;
-    // .select() makes the delete return the rows it removed, so we can tell "deleted" from "deleted nothing".
-    const {data: leftRows, error: leaveError} = await supabase.from("joiners").delete().eq("member", userId).select("member");
+    const myId = myRequestId ?? myJoinedId;
+    const action = leaveAction;
+    if (hasStarted(myId)) return onActionError(action, ALREADY_STARTED_ERROR);
+    if (await isOffline()) return onActionError(action, OFFLINE_ERROR);
 
-    if (leaveError){
-      console.log(leaveError.message);
-      onActionError("leave", leaveError);
-      return;
-    }
-    // Zero rows: the join was already gone (request cancelled/expired) or a policy refused it
-    // (it just started). Either way the user should know, and the refetch below shows the real state.
-    if (leftRows.length === 0) onActionError("leave", NOTHING_DELETED_ERROR);
-    else setMyJoinedId(null); // left: show it now, like cancel does
-    await loadJoins();
-  });
-
-  // Deletes the user's own request.
-  const cancelRequest = () => runAction(async () => {
-    if (hasStarted(myRequestId)) {
-      onActionError("cancel", ALREADY_STARTED_ERROR);
-      return;
-    }
-    if (await isOffline()) return onActionError("cancel", OFFLINE_ERROR);
-    // Only ask for id back: requester is hidden by the column grant, so .select() with no columns would fail.
-    const{data: cancelledRows, error} = await supabase.from("requests").delete().eq("id", myRequestId).select("id");
-    if (error){
+    const { data, error } = await supabase.rpc("leave_request");
+    const outcome = data as LeaveOutcome;
+    if (error) {
       console.log(error.message);
-      onActionError("cancel", error);
+      onActionError(action, error);
       return;
     }
-    if (cancelledRows.length === 0) {
-      onActionError("cancel", NOTHING_DELETED_ERROR);
-      await loadRequests(); // resync: the rpc says whether we still have a request
-      return;
+    // 'left' | 'cancelled' | 'handed_over': the user is out of it. Show that now; the refetch confirms.
+    // 'too_late': it passed the join cutoff (the server's clock decided, not the phone's).
+    // null: they weren't in a request any more (it was cancelled or expired meanwhile).
+    if (outcome === "too_late") onActionError(action, ALREADY_STARTED_ERROR);
+    else if (outcome === null) onActionError(action, NOTHING_DELETED_ERROR);
+    else {
+      setMyRequestId(null);
+      setMyJoinedId(null);
     }
-    setMyRequestId(null);
-    await loadRequests(); // removes the row from the list; the rpc confirms myRequestId is null
+    // Both: a handover keeps the request in the list but changes its count and who holds it.
+    await Promise.all([loadRequests(), loadJoins()]);
   });
 
   // Load once when the screen using this hook mounts.
@@ -256,5 +249,5 @@ export function useRequests(
   }, [gender]);
 
   const loaded = requestsLoaded && joinsLoaded;
-  return {myJoinedId, requests, myRequestId, counts, requestsFailed, joinsFailed, loaded, busy, leaveRequest, joinRequest, loadRequests, loadJoins, postRequest, cancelRequest };
+  return {myJoinedId, requests, myRequestId, counts, requestsFailed, joinsFailed, loaded, busy, leaveAction, leaveRequest, joinRequest, loadRequests, loadJoins, postRequest };
 }

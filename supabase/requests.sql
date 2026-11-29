@@ -13,7 +13,9 @@ alter table requests enable row level security;
    requester is left out of the select grant on purpose: no one can read who posted
    (a user id is a stable pseudonym that would reveal someone's prayer pattern). */
 revoke all on requests from anon, authenticated;
-grant insert, delete on requests to authenticated;
+-- No delete: Cancel goes through leave_request() in joins.sql, which hands the request over
+-- instead when others have joined (2026-11-28). A direct delete would skip that.
+grant insert on requests to authenticated;
 grant select (id, room_id, start_time, gender) on requests to authenticated;
 
 /* The insert policy is in joins.sql: it calls check_for_member_request(), which needs the
@@ -25,14 +27,9 @@ for select
 to authenticated
 using (gender = (select gender from profiles where id = auth.uid()));
 
-/* Cancelling is allowed only until the join cutoff (start + 2 min, the same interval as the
-   joiners insert policy). After that the prayer is happening; deleting it then would keep it
-   out of the tally (docs/adr/0001), so the app offers Done instead. Changed 2026-11-23. */
-create policy "requesters cancel only before the join cutoff"
-on requests
-for delete
-to authenticated
-using (requester = auth.uid() and start_time > now() - interval '2 minutes');
+/* Cancelling and leaving: leave_request() in joins.sql (it needs the joiners table). Like
+   joining, it's refused after the join cutoff (start + 2 min): the prayer is happening, and
+   deleting it then would keep it out of the tally (docs/adr/0001), so the app offers Done instead. */
 
 /* No update: to change a request, cancel it and post a new one */
 

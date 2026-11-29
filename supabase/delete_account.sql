@@ -1,9 +1,12 @@
 /* In-app account deletion (required by the App Store).
 
-   Deletes the caller's own auth.users row. Everything else goes with it through the
-   existing "on delete cascade" foreign keys:
-     auth.users -> profiles -> requests (their own request) -> joiners (everyone who joined it)
-                            -> joiners (their own join on someone else's request)
+   First leaves the user's request the way Leave does (leave_request_as in joins.sql), so a
+   request others joined is handed over to its earliest joiner instead of being deleted for
+   everyone. This ignores the join cutoff: mid-prayer, handing over keeps the congregation (and
+   its tally count) where the cascade would delete it. Then it deletes the caller's own
+   auth.users row. Everything else goes with it through the "on delete cascade" foreign keys:
+     auth.users -> profiles -> requests (their own request, if nobody joined: already cancelled above)
+                            -> joiners (their own join: already removed above)
    congregation_tally has no link to users, so the anonymous counts are untouched (docs/adr/0001).
 
    Why security definer: users have no rights on auth.users, so the function runs with its
@@ -15,11 +18,14 @@
    choose a different gender. Gender separation still holds for every account that exists. */
 create or replace function public.delete_my_account()
 returns void
-language sql
+language plpgsql
 security definer
 set search_path = ''
 as $$
+begin
+  perform public.leave_request_as(auth.uid(), false);
   delete from auth.users where id = auth.uid();
+end;
 $$;
 
 -- Postgres lets everyone (public) execute new functions by default. Only signed-in users may.
