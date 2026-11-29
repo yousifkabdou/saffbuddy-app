@@ -12,6 +12,7 @@ import { otherPerson } from "@/lib/wording";
 import { useRouter } from "expo-router";
 import { useBottomTabBarHeight } from "expo-router/js-tabs";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { syncPushToken } from "@/lib/pushTokens";
 import { ActivityIndicator, AppState, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "@/components/AppText";
 import MapView, { MapMarker, Marker } from "react-native-maps";
@@ -92,6 +93,9 @@ export default function Index() {
         setLocationAllowed(false);
         userLocation.current = null;
       }
+      // Notifications next, only after the location prompt is answered, so two iOS prompts never
+      // stack. Asks only the first time; otherwise it keeps this phone's push token up to date.
+      await syncPushToken();
     };
     check();
     const appState = AppState.addEventListener("change", (state) => {
