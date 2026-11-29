@@ -11,15 +11,23 @@ A short-lived public call by one user to pray at a specific room at a chosen sta
 _Avoid_: Check-in, buddy request, invite
 
 **Requester**:
-The user who posted a request. A user belongs to at most one request at a time, as either its requester or a joiner.
+The user who posted a request, or the joiner who took it over in a handover. A user belongs to at most one request at a time, as either its requester or a joiner.
 _Avoid_: Host, owner, creator
+
+**Handover**:
+When the requester leaves a request that has joiners, the request carries on and its earliest joiner becomes the requester. Only a request with no joiners is cancelled.
+_Avoid_: Transfer, abandon, promotion
+
+**Cancel**:
+To end a request that has no joiners, which removes it for everyone.
+_Avoid_: Delete, close
 
 **Join**:
 To commit to praying at another user's request. Any number of users can join one request.
 _Avoid_: Accept, RSVP
 
 **Joiner**:
-A user who has joined a request.
+A user who has joined a request. User-facing copy may say "Saffbuddy" for someone you pray with; docs and code say joiner.
 _Avoid_: Buddy, acceptor, attendee
 
 **Start time**:
