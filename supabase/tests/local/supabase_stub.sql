@@ -59,3 +59,44 @@ $$;
 create schema cron;
 create function cron.schedule(job_name text, schedule text, command text) returns bigint
 language sql as $$ select 1::bigint $$;
+
+-- pg_net: http_post() records the call instead of sending it, so checks can see what would have
+-- gone to Expo, and can play Expo's answer by inserting into net._http_response with that id.
+-- Setting stub.net_fail to 'on' makes it fail, like pg_net erroring or being missing.
+-- Like the live project, everyone may use the schema and run its functions (Supabase's admin role
+-- grants it, and our postgres role can't revoke it). See the top of supabase/pushes.sql.
+create schema net;
+grant usage on schema net to public;
+create table net.stub_requests (
+  id bigserial primary key,
+  url text not null,
+  body jsonb,
+  headers jsonb
+);
+create table net._http_response (
+  id bigint,
+  status_code integer,
+  content_type text,
+  headers jsonb,
+  content text,
+  timed_out boolean,
+  error_msg text,
+  created timestamptz not null default now()
+);
+create function net.http_post(
+  url text,
+  body jsonb default '{}'::jsonb,
+  params jsonb default '{}'::jsonb,
+  headers jsonb default '{"Content-Type": "application/json"}'::jsonb,
+  timeout_milliseconds integer default 5000
+) returns bigint language plpgsql as $$
+declare
+  new_id bigint;
+begin
+  if current_setting('stub.net_fail', true) = 'on' then
+    raise exception 'stub: pg_net failed';
+  end if;
+  insert into net.stub_requests (url, body, headers) values (url, body, headers) returning id into new_id;
+  return new_id;
+end;
+$$;

@@ -1,0 +1,48 @@
+/* Live-project checks for supabase/pushes.sql. Safe for the SQL Editor: it sends nothing and changes
+   nothing (push_checks.sql needs npm test's stand-in for pg_net, so it only runs locally).
+   "Success. No rows returned" = every check passed; a failure stops with "FAIL: <checks>". */
+begin;
+
+create temp table results (test text, expected text, actual text);
+
+insert into results select '1 pg_net is installed', 'true',
+  exists (select 1 from pg_extension where extname = 'pg_net')::text;
+insert into results select '2 the clean-up job runs every minute', '* * * * *',
+  (select schedule from cron.job where jobname = 'process-push-responses');
+insert into results select '3 the join trigger is on joiners', 'push_on_join',
+  (select tgname::text from pg_trigger where tgrelid = 'public.joiners'::regclass and tgname = 'push_on_join');
+-- Clients may use the net schema (Supabase grants it; see the top of pushes.sql), but the API doesn't
+-- expose it. So they could only reach pg_net through a function they can run in an exposed schema.
+insert into results select '4 NEGATIVE: no function clients can run reaches pg_net or send_push', 'none',
+  (select coalesce(string_agg(n.nspname || '.' || p.proname, ', ' order by p.proname), 'none')
+   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname in ('public', 'graphql_public')
+     and p.prosrc ~* '(net\.http_|send_push)'
+     and (has_function_privilege('anon', p.oid, 'EXECUTE') or has_function_privilege('authenticated', p.oid, 'EXECUTE')));
+insert into results select '5 NEGATIVE: no client rights on the push tables', 'false',
+  (select bool_or(has_table_privilege(r, t, p))
+   from unnest(array['anon', 'authenticated']) r,
+        unnest(array['public.push_in_flight', 'public.push_receipts']) t,
+        unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE']) p)::text;
+insert into results select '6 NEGATIVE: no client can execute the push functions', 'false',
+  (select bool_or(has_function_privilege(r, f, 'EXECUTE'))
+   from unnest(array['anon', 'authenticated']) r,
+        unnest(array['public.send_push(uuid[],text)', 'public.process_push_responses()', 'public.push_on_join()']) f)::text;
+insert into results select '7 push_on_join is security definer with search_path pinned', 'true',
+  (select prosecdef and proconfig @> array['search_path=""'] from pg_proc
+   where oid = 'public.push_on_join()'::regprocedure)::text;
+insert into results select '8 RLS is on for both push tables', 'true',
+  (select bool_and(relrowsecurity) from pg_class
+   where oid in ('public.push_in_flight'::regclass, 'public.push_receipts'::regclass))::text;
+
+select test, expected, actual, case when expected = actual then 'pass' else 'FAIL' end as result
+from results;
+
+do $$
+declare failed text;
+begin
+  select string_agg(test, '; ') into failed from results where expected is distinct from coalesce(actual, 'null');
+  if failed is not null then raise exception 'FAIL: %', failed; end if;
+end $$;
+
+rollback;
