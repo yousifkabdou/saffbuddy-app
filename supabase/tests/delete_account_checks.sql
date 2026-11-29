@@ -63,9 +63,10 @@ insert into results select '2 d1 auth user deleted', '0',
   (select count(*) from auth.users where id = '00000000-0000-0000-0000-0000000000d1')::text;
 insert into results select '3 d1 profile deleted (cascade)', '0',
   (select count(*) from public.profiles where id = '00000000-0000-0000-0000-0000000000d1')::text;
-insert into results select '4 d1 request R1 deleted (cascade)', '0',
-  (select count(*) from public.requests where id = '40000000-0000-0000-0000-0000000000a1')::text;
-insert into results select '5 d2 join on R1 deleted (cascade)', '0',
+-- Since 2026-11-28 deleting an account hands the request over instead of cancelling it.
+insert into results select '4 d1 request R1 handed over to d2 (its only joiner)', '00000000-0000-0000-0000-0000000000d2',
+  (select requester::text from public.requests where id = '40000000-0000-0000-0000-0000000000a1');
+insert into results select '5 d2 join on R1 removed (they are its requester now)', '0',
   (select count(*) from public.joiners where member = '00000000-0000-0000-0000-0000000000d2')::text;
 insert into results select '6 NEGATIVE: d2 account untouched', '1',
   (select count(*) from public.profiles where id = '00000000-0000-0000-0000-0000000000d2')::text;

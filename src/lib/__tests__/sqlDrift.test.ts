@@ -3,8 +3,8 @@ import { describe, expect, it } from "@jest/globals";
 import { readFileSync } from "fs";
 import { join } from "path";
 
-// The 2026-11-23 migration re-creates functions and policies that also live in the schema files.
-// The live database (and npm test's local one) ends up with whichever copy ran last: the migration.
+// The migrations (MIGRATIONS below) re-create functions and policies that also live in the schema files.
+// The live database (and npm test's local one) ends up with whichever copy ran last: the migrations.
 // sqlConstants.test.ts only reads the schema files, so if one copy is edited and not the other,
 // every test still passes while the database runs the other version. This checks they match.
 const sql = (file: string) => readFileSync(join(__dirname, "../../../supabase", file), "utf8");
@@ -28,20 +28,50 @@ function policies(text: string): Record<string, string> {
   return out;
 }
 
-describe("the migration and the schema files define the same SQL", () => {
-  const migration = sql("hardening_2026_11_23.sql");
-  const schema = ["profile.sql", "requests.sql", "joins.sql", "expiry.sql", "verify_osu_email.sql"].map(sql).join("\n");
+// Policies a file drops ('drop policy if exists "<name>"'), in the order they appear.
+function droppedPolicies(text: string): { name: string; at: number }[] {
+  return [...text.matchAll(/drop policy if exists "([^"]+)"/g)].map((m) => ({ name: m[1], at: m.index }));
+}
 
-  it.each(Object.keys(functions(migration)))("function %s", (name) => {
-    expect(functions(schema)[name]).toBe(functions(migration)[name]);
+// Migrations in the order they're run on the live project (and in run-sql-checks.mjs).
+const MIGRATIONS = ["hardening_2026_11_23.sql", "handover_2026_11_28.sql"];
+
+// What the live database ends up with after every migration: the last definition of each
+// function and policy wins, and a policy dropped (and not re-created after) is null.
+function finalState() {
+  const fns: Record<string, string> = {};
+  const pols: Record<string, string | null> = {};
+  for (const file of MIGRATIONS) {
+    const text = sql(file);
+    Object.assign(fns, functions(text));
+    // Within a file, a drop then create of the same name leaves it created: apply in file order.
+    const created = [...text.matchAll(/create policy "([^"]+)"/g)].map((m) => ({ name: m[1], at: m.index }));
+    const defs = policies(text);
+    for (const e of [...droppedPolicies(text).map((d) => ({ ...d, def: null })),
+                     ...created.map((c) => ({ ...c, def: defs[c.name] }))].sort((a, b) => a.at - b.at)) {
+      pols[e.name] = e.def;
+    }
+  }
+  return { fns, pols };
+}
+
+describe("the migrations and the schema files define the same SQL", () => {
+  const schema = ["profile.sql", "requests.sql", "joins.sql", "expiry.sql", "live_updates.sql",
+    "delete_account.sql", "verify_osu_email.sql"].map(sql).join("\n");
+  const { fns, pols } = finalState();
+
+  it.each(Object.keys(fns))("function %s", (name) => {
+    expect(functions(schema)[name]).toBe(fns[name]);
   });
 
-  it.each(Object.keys(policies(migration)))("policy %s", (name) => {
-    expect(policies(schema)[name]).toBe(policies(migration)[name]);
+  // A dropped policy must be gone from the schema too, or a fresh project would still have it.
+  it.each(Object.keys(pols))("policy %s", (name) => {
+    expect(policies(schema)[name] ?? null).toBe(pols[name]);
   });
 
   it("finds the blocks it compares (so an empty match can't pass silently)", () => {
-    expect(Object.keys(functions(migration)).length).toBeGreaterThanOrEqual(7);
-    expect(Object.keys(policies(migration)).length).toBeGreaterThanOrEqual(2);
+    expect(Object.keys(fns).length).toBeGreaterThanOrEqual(10);
+    // The 2026-11-23 delete policies, dropped by the handover migration.
+    expect(Object.values(pols).filter((p) => p === null).length).toBeGreaterThanOrEqual(2);
   });
 });

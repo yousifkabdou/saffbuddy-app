@@ -1,5 +1,7 @@
 /* Security hardening, 2026-11-23. Run ONCE on the live project in the SQL Editor, as a whole.
-   It's safe to run again: every step replaces or re-creates its object.
+   It's safe to run again: every step replaces or re-creates its object. But since 2026-11-28,
+   running it again re-grants direct deletes that handover_2026_11_28.sql removed (steps 1 and 4),
+   so if you ever do, run handover_2026_11_28.sql again straight after.
 
    Before running it: the checks in supabase/tests/ pass locally (npm test runs them on a
    local Postgres with the schema files plus this migration).

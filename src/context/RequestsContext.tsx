@@ -42,7 +42,7 @@ function useSharedRequestsState() {
   // gender (loaded below from profiles) picks the live-update channel.
   // A failed post/join/leave/cancel becomes a toast with a message for that action (src/lib/errors.ts).
   const requestsState = useRequests(gender, (action, error) => showToast(actionErrorMessage(action, error)));
-  const { requests, myRequestId, myJoinedId, joinRequest, requestsFailed, joinsFailed, loadRequests, loadJoins } = requestsState;
+  const { requests, leaveAction, myRequestId, myJoinedId, joinRequest, requestsFailed, joinsFailed, loadRequests, loadJoins } = requestsState;
   const [now, setNow] = useState(() => Date.now()); // the clock, refreshed every 30s so time-based UI updates on its own
   // The request the user tapped Done on. Done deletes nothing: the server deletes the request
   // later and counts it in the tally (docs/adr/0001), so this only hides it on this phone.
@@ -129,7 +129,9 @@ function useSharedRequestsState() {
   // tell them what to do instead of sending an insert the database would refuse anyway.
   const handleJoin = (requestId: string) => {
     if (activeRequestRow) {
-      Alert.alert("You already have a request", `Cancel your ${formatTime(activeRequestRow.start_time)} request at ${myRequestRoom?.building} first.`);
+      // "Leave" once others have joined: leaving then hands it over instead of cancelling.
+      const verb = leaveAction === "leave" ? "Leave" : "Cancel";
+      Alert.alert("You already have a request", `${verb} your ${formatTime(activeRequestRow.start_time)} request at ${myRequestRoom?.building} first.`);
       return;
     }
     if (activeJoinedRow) {

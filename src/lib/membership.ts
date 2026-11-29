@@ -32,3 +32,11 @@ export function membership({ requests, myRequestId, myJoinedId, doneId, now }: {
 
   return { myRequestRow, myJoinedRow, activeRequestRow, activeJoinedRow, finishingRow };
 }
+
+// What tapping the red button will do, so it can say so: "cancel" when the user is the requester
+// and nobody has joined (leave_request() deletes the request), "leave" otherwise (a requester with
+// joiners hands it over to the earliest joiner; a joiner just leaves). The database decides for
+// real at the moment of the tap, so a join that lands just before still gets handed over.
+export function leaveKind(isRequester: boolean, joiners: number): "cancel" | "leave" {
+  return isRequester && joiners === 0 ? "cancel" : "leave";
+}
