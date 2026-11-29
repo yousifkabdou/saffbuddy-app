@@ -1,5 +1,6 @@
 import { useSharedRequests } from "@/context/RequestsContext";
 import { supabase } from "@/lib/supabase";
+import { removeThisDeviceToken } from "@/lib/pushTokens";
 import { colors } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { GlassView } from "expo-glass-effect";
@@ -40,6 +41,9 @@ export default function SideMenu() {
   }, [open]);
 
   const handleSignOut = async () => {
+    // First stop this account's pushes coming to this phone. Has to happen while still signed in
+    // (only the owner may delete the row). Never blocks sign-out if it fails.
+    await removeThisDeviceToken();
     // local: sign out of this phone only; other devices stay signed in (matches Profile's sign-out).
     const {error} = await supabase.auth.signOut({ scope: "local" });
 

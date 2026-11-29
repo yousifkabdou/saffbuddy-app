@@ -1,0 +1,94 @@
+import Constants from "expo-constants";
+import * as Notifications from "expo-notifications";
+import { supabase } from "@/lib/supabase";
+import { isOffline } from "@/lib/network";
+import { pushStepFor } from "@/lib/pushPermission";
+
+// This phone's push token, as last saved to the server. Kept on the phone (the same storage as
+// the login) so sign-out knows which row to delete without asking Expo again.
+const STORED_TOKEN_KEY = "saffbuddy.pushToken";
+
+// One sync at a time. The iOS prompt briefly sends the app to the background, and coming back
+// starts another sync (the map re-checks permissions whenever the app becomes active).
+let running: Promise<void> | null = null;
+
+// Ask for permission if the user has never answered, then save or remove this phone's token.
+// Runs on every launch and return to the app: tokens can change, and the user can turn
+// notifications on or off in iOS Settings. Never throws: refusing or a failure here must not
+// affect anything else in the app.
+export function syncPushToken(): Promise<void> {
+  running ??= doSync().finally(() => { running = null; });
+  return running;
+}
+
+async function doSync() {
+  try {
+    let perm = await Notifications.getPermissionsAsync();
+    let step = pushStepFor(perm);
+    if (step === "ask") {
+      perm = await Notifications.requestPermissionsAsync();
+      step = perm.granted ? "register" : "remove";
+    }
+    if (step === "remove") {
+      await removeStoredToken();
+      return;
+    }
+
+    // projectId tells Expo which app the token is for; it comes from app.json (extra.eas).
+    const projectId = Constants.expoConfig?.extra?.eas?.projectId;
+    const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
+    const { error } = await supabase.rpc("register_push_token", { p_token: token });
+    // Never log the token itself: it's the address for this phone's notifications.
+    if (error) {
+      console.log("couldn't save push token:", error.message);
+      return; // tried again on the next launch
+    }
+    // The token changed: delete the old row so nothing is sent to an address that no longer works.
+    // The new token is only stored once that worked; otherwise the phone would forget the old
+    // one and its row could never be cleaned up. Next launch tries again.
+    const previous = localStorage.getItem(STORED_TOKEN_KEY);
+    if (previous && previous !== token) {
+      const { error: oldError } = await supabase.from("push_tokens").delete().eq("token", previous);
+      if (oldError) {
+        console.log("couldn't delete old push token:", oldError.message);
+        return;
+      }
+    }
+    localStorage.setItem(STORED_TOKEN_KEY, token);
+  } catch (e) {
+    // Expo Go, a simulator, or Expo's token service unreachable. Notifications just stay off.
+    console.log("push setup failed:", e instanceof Error ? e.message : String(e));
+  }
+}
+
+// Delete this phone's token from the server, so the account's pushes stop coming here.
+// Called before signing out, while the session can still prove whose row it is.
+// If it fails (offline), sign-out goes ahead anyway: the row is taken over by whoever signs in
+// on this phone next (register_push_token in supabase/push_tokens.sql).
+export async function removeThisDeviceToken(): Promise<void> {
+  // Let a sync that's already running finish first. Otherwise it could save the token again
+  // just after this deleted it, and the signed-out account's pushes would keep coming here.
+  if (running) await running;
+  await removeStoredToken();
+}
+
+// The delete itself. doSync calls this directly: waiting on `running` from inside the
+// running sync would wait for itself forever.
+async function removeStoredToken() {
+  const token = localStorage.getItem(STORED_TOKEN_KEY);
+  if (!token) return;
+  // Offline, skip straight away instead of making sign-out wait for a request that can't work.
+  if (await isOffline()) return;
+  const { error } = await supabase.from("push_tokens").delete().eq("token", token);
+  if (error) {
+    console.log("couldn't delete push token:", error.message);
+    return; // keep it stored, so a later attempt still knows which row
+  }
+  localStorage.removeItem(STORED_TOKEN_KEY);
+}
+
+// After account deletion: the database already deleted the rows with the account, so only
+// the copy on the phone is left to clear.
+export function forgetThisDeviceToken() {
+  localStorage.removeItem(STORED_TOKEN_KEY);
+}
