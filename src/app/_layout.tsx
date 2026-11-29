@@ -1,4 +1,5 @@
 import { fontFiles } from "@/fonts";
+import { usePushTaps } from "@/hooks/usePushTaps";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -16,5 +17,13 @@ export default function RootLayout() {
   return <>
     <StatusBar style="dark" />
     <Stack screenOptions={{ headerShown: false }} />
+    <PushTaps />
   </>
+}
+
+// A component rather than a hook call above: hooks can't come after the early return, and this
+// way it only starts once the Stack (the navigator it navigates with) is on screen.
+function PushTaps() {
+  usePushTaps();
+  return null;
 }

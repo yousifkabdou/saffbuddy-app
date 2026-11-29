@@ -5,7 +5,7 @@
      Every claim here must match the code and the live database. Re-check this file whenever
      a change touches what is stored, who can read it, or which outside service receives it. -->
 
-**Effective date:** November 27, 2026
+**Effective date:** November 29, 2026
 
 SaffBuddy helps Ohio State students find people on campus to pray in congregation with. It is run by Yousif Khalid Abdou, an individual developer ("SaffBuddy", "we", "us"), and is not affiliated with The Ohio State University. This policy explains what the app collects, why, who can see it, how long it's kept, and how to delete it. It applies to the SaffBuddy app and the website saffbuddy.app. Using SaffBuddy is also governed by our [Terms of Use](https://saffbuddy.app/terms).
 
@@ -22,13 +22,17 @@ We collect as little as we can: SaffBuddy never keeps a record of who prayed whe
 | Sign-in records kept by our login provider (such as the time and IP address of a sign-in) | Security and abuse prevention | Kept by Supabase under its own retention rules, which may extend after your account is deleted |
 | Technical logs of requests to our server (time, IP address and account ID; never which room) | Security and debugging | A few days, under Supabase's log retention |
 | Live-update signals (a timestamp and the brothers' or sisters' channel; no account or room) | Telling open screens to refresh | A few days, then deleted by Supabase |
+| Your phone's push token, if you allow notifications (an address Expo gives the app on your phone so notifications can reach it) | To send you notifications, such as when someone joins your request | Until you sign out on that phone or delete your account, the next time you open the app after turning notifications off, or when Expo tells us the app is no longer on that phone |
+| Delivery records for notifications we send (the push token and Expo's delivery ID; never what the notification was about) | To find and remove phones the app is no longer on | Usually about 15 minutes, at most a day |
 | Emails you send us, for example through **Report a problem** (your email address, what you write, and your phone's operating system and version, which the app adds to the draft so you can see it before sending) | To answer you and fix problems | As long as needed to answer you and keep a record of the conversation. You can ask us to delete it. |
 
 We also keep **anonymous daily counts** per prayer room: how many congregations happened in a room on a day and how many people joined them. These counts contain no names, accounts, email addresses, or times of day, only the room and the date, and aren't linked to any account.
 
 If you've chosen in your iPhone's settings to share analytics with app developers, Apple may send us crash reports for SaffBuddy. Apple decides what these contain; they don't include your name or email address.
 
-On your phone, the app keeps your sign-in so you stay logged in. It's removed when you sign out or delete your account.
+On your phone, the app keeps your sign-in so you stay logged in, and its push token so it can remove it from our server when you sign out. Both are removed when you sign out or delete your account.
+
+**Notifications.** Notifications we send say only what kind of thing happened (for example, "A Saffbuddy joined your request"), never which room, what time, or whether you're a brother or a sister. They pass through Expo's push service and Apple Push Notification service, which see the notification's text and your phone's push token. You can turn notifications off at any time in your iPhone's settings.
 
 ## What we don't collect
 
@@ -43,6 +47,8 @@ On your phone, the app keeps your sign-in so you stay logged in. It's removed wh
   - [Supabase](https://supabase.com/privacy) hosts the database and handles sign-in. Data is stored in the United States (US East).
   - [Resend](https://resend.com/legal/privacy-policy) sends the sign-in code to your email address.
   - Apple Maps (and Google Maps on Android) show the campus map. If you tap Directions, the room's location opens in Apple Maps or Google Maps, which use your location to plan the route under their own privacy policies.
+  - [Expo](https://expo.dev/privacy) delivers our notifications to your phone. It receives your push token and the notification's text.
+  - Apple Push Notification service delivers notifications to your iPhone under [Apple's privacy policy](https://www.apple.com/legal/privacy/).
   - Cloudflare forwards emails sent to support@saffbuddy.app to our inbox.
 - **We don't sell or rent your information, share it for advertising, or give it to anyone else**, except as described here.
 - **Legal reasons.** We may disclose information if we believe in good faith that it's required by law, a court order, or other legal process, or that it's necessary to protect someone from serious harm. Because of how SaffBuddy is built, we don't have location or prayer history to disclose.

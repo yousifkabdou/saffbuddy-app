@@ -6,16 +6,17 @@ import { formatTime, isInProgress } from "@/lib/requestTime";
 import { RoomGroup, sortRooms } from "@/lib/sortRooms";
 import { otherPerson } from "@/lib/wording";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useBottomTabBarHeight } from "expo-router/js-tabs";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, View } from "react-native";
 import { Text } from "@/components/AppText";
 import TitlePill, { useTitleSpace } from "@/components/TitlePill";
+import type { PushDestination } from "@/lib/pushRouting";
 
 // Every room the user can see, grouped with its requests, busiest room first (see sortRooms).
 export default function Requests() {
-  const { rooms, requests, now, loaded, setOpenRoomId, focusRoomId, setFocusRoomId } = useSharedRequests();
+  const { rooms, requests, now, loaded, setOpenRoomId, focusRoomId, setFocusRoomId, activeRequestRow, activeJoinedRow } = useSharedRequests();
   const router = useRouter();
   const tabBarHeight = useBottomTabBarHeight(); // the tab bar floats over the screen
   const listTop = useTitleSpace(); // space the floating title covers
@@ -43,9 +44,28 @@ export default function Requests() {
     const y = sectionY.current[focusRoomId];
     if (y === undefined) return;
     scrollRef.current?.scrollTo({ y: y - listTop, animated: true }); // land just below the floating title
+    // Open it if the user had collapsed it, so the request itself shows, not just the header.
+    setCollapsed((old) => {
+      if (!old.has(focusRoomId)) return old; // same Set = no re-render
+      const next = new Set(old);
+      next.delete(focusRoomId);
+      return next;
+    });
     setFocusRoomId(null);
   };
   useEffect(scrollToFocusRoom, [focusRoomId, listTop, setFocusRoomId]);
+
+  // Opened from a notification about the user's own request (show=mine, src/lib/pushRouting.ts).
+  // The push can't say which request (docs/adr/0003), so it's worked out here once the data is in:
+  // their own request, else the one they joined. If it has ended since, there's nothing to scroll
+  // to and they just see the list. The param is cleared after, so it acts only once per tap.
+  const { show } = useLocalSearchParams<PushDestination["params"]>();
+  const mineRoomId = (activeRequestRow ?? activeJoinedRow)?.room_id;
+  useEffect(() => {
+    if (show !== "mine" || !loaded) return;
+    if (mineRoomId) setFocusRoomId(mineRoomId);
+    router.setParams({ show: undefined });
+  }, [show, loaded, mineRoomId, setFocusRoomId, router]);
 
   // A Set is changed by making a new one: React only re-renders when state is a new object.
   const toggle = (roomId: string) => {
