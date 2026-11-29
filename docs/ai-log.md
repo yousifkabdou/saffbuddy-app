@@ -32,3 +32,13 @@ Times Claude's code or review was wrong, and how it was caught.
   Caught by the /code-review spec and standards sub-agents. Fixed by having sign-out wait for the running sync, and storing the new token only after the old row is gone.
 - **2026-11-29:** Claude's first fix for that race made the sync's own "remove" path wait for the running sync, which is itself, so it would have hung forever when permission was refused.
   Caught by Claude rereading the fix before running it. Fixed by splitting a public remove (waits) from the internal delete (doesn't).
+- **2026-11-29:** Claude's #47 phone test 7 expected no token row after deleting the app, reinstalling and tapping Don't Allow. Deleting the app also deletes the phone's stored copy of the token, so the app couldn't know which server row to remove; the row from before the reinstall stayed.
+  Caught by the user's phone test. No code change: the row is the same user's own phone and iOS shows nothing without permission. If the token changed, #48's removal of tokens Expo reports as unregistered cleans it up. The test plan was wrong, not the access rules.
+- **2026-11-29:** Claude's #48 tap handler used `getLastNotificationResponseAsync()`, which SDK 58 marks deprecated, and focusing the user's room from a push landed on a collapsed section if they had collapsed it.
+  Caught by the /code-review spec sub-agent. Fixed by switching to `getLastNotificationResponse()` and opening the section when focusing it.
+- **2026-11-29:** Claude's #48 "joined" push had no limit, so a same-gender user could join, leave and rejoin to spam a requester with pushes; its comment claimed the joiner "controls nothing else".
+  Caught by the /code-review standards sub-agent. Split into its own ticket (a per-request cooldown) at the user's decision.
+- **2026-11-29:** Claude's draft for the join-spam ticket put the "joined" push cooldown on the request, which would also mute a different user joining within the minute.
+  Caught by the user walking through an example (A requests, B joins/leaves twice, C joins). Changed to a per-joiner cooldown, kept only until the request is deleted, with ADR 0001 and the privacy policy updated to say so.
+- **2026-11-29:** Claude's #48 `pushes.sql` revoked client access to pg_net's `net` schema, but on Supabase those grants come from `supabase_admin`, and the SQL Editor's `postgres` role can't revoke another role's grants, so it silently did nothing. The local test passed because its stand-in database didn't copy who gave the grant.
+  Caught by `push_live_checks.sql` check 4 on the live project. Confirmed with the grant list and an API call showing `net` isn't exposed (only `public` and `graphql_public`), so clients still can't call pg_net.

@@ -1,0 +1,20 @@
+import { describe, expect, it } from "@jest/globals";
+import { pushDestination } from "@/lib/pushRouting";
+
+describe("where tapping a notification goes", () => {
+  it("'joined' opens the Requests tab at the user's own request", () => {
+    expect(pushDestination({ kind: "joined" })).toEqual({ pathname: "/requests", params: { show: "mine" } });
+  });
+
+  it("a server push kind this version doesn't know still opens the Requests tab (ADR 0003)", () => {
+    expect(pushDestination({ kind: "something_new" })).toEqual({ pathname: "/requests", params: {} });
+  });
+
+  it("a notification with no kind goes nowhere", () => {
+    expect(pushDestination({})).toBeNull();
+    expect(pushDestination(undefined)).toBeNull();
+    expect(pushDestination(null)).toBeNull();
+    expect(pushDestination({ kind: 42 })).toBeNull();
+    expect(pushDestination({ kind: "" })).toBeNull();
+  });
+});
