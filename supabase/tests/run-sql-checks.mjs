@@ -17,10 +17,10 @@ const read = (file) => readFileSync(join(dir, file), "utf8");
 // Order matters: each file uses tables or functions from the ones before it.
 const SCHEMA_ORDER = [
   "profile.sql", "rooms.sql", "requests.sql", "joins.sql", "tally.sql",
-  "expiry.sql", "live_updates.sql", "delete_account.sql", "verify_osu_email.sql",
+  "expiry.sql", "live_updates.sql", "delete_account.sql", "verify_osu_email.sql", "push_tokens.sql",
 ];
 const MIGRATIONS = ["hardening_2026_11_23.sql", "handover_2026_11_28.sql"];
-const CHECKS = ["security_checks.sql", "expiry_checks.sql", "delete_account_checks.sql", "live_updates_checks.sql", "overnight_checks.sql", "handover_checks.sql"];
+const CHECKS = ["security_checks.sql", "expiry_checks.sql", "delete_account_checks.sql", "live_updates_checks.sql", "overnight_checks.sql", "handover_checks.sql", "push_tokens_checks.sql"];
 
 async function run(db, label, file) {
   try {
