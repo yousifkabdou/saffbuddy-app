@@ -125,23 +125,30 @@ function useSharedRequestsState() {
   const myRequestRoom = rooms.find((room) => room.id === myRequestRow?.room_id);
   const myJoinedRoom = rooms.find((room) => room.id === myJoinedRow?.room_id);
 
-  // Join tapped on a row. A user can be in only one request, so if they already are,
-  // tell them what to do instead of sending an insert the database would refuse anyway.
-  const handleJoin = (requestId: string) => {
+  // A user can be in only one request. Before a Join or a new Request, check whether they already
+  // are; if so, tell them what to do first (and where) instead of sending something the database
+  // would refuse anyway. Returns true if it showed an alert, meaning: stop here.
+  const explainAlreadyInRequest = (action: "join" | "request") => {
     if (activeRequestRow) {
       // "Leave" once others have joined: leaving then hands it over instead of cancelling.
       const verb = leaveAction === "leave" ? "Leave" : "Cancel";
       Alert.alert("You already have a request", `${verb} your ${formatTime(activeRequestRow.start_time)} request at ${myRequestRoom?.building} first.`);
-      return;
+      return true;
     }
     if (activeJoinedRow) {
       Alert.alert("You already joined a request", `Leave the ${formatTime(activeJoinedRow.start_time)} request at ${myJoinedRoom?.building} first.`);
-      return;
+      return true;
     }
     if (finishingRow) {
-      Alert.alert("Finishing up your last prayer", `You can join again from ${formatTime(freeAgainAt(finishingRow.start_time))}.`);
-      return;
+      Alert.alert("Finishing up your last prayer", `You can ${action} again from ${formatTime(freeAgainAt(finishingRow.start_time))}.`);
+      return true;
     }
+    return false;
+  };
+
+  // Join tapped on a row.
+  const handleJoin = (requestId: string) => {
+    if (explainAlreadyInRequest("join")) return;
     joinRequest(requestId);
   };
 
@@ -149,7 +156,7 @@ function useSharedRequestsState() {
     ...requestsState,
     rooms, gender, now, doneId, markDone, toast, showToast, hideToast, loadFailed, retryLoads, retrying, openRoomId, setOpenRoomId, focusRoomId, setFocusRoomId,
     myRequestRoom, myJoinedRoom, activeRequestRow, activeJoinedRow, finishingRow,
-    handleJoin,
+    handleJoin, explainAlreadyInRequest,
   };
 }
 

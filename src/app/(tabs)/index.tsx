@@ -4,6 +4,7 @@ import { colors } from "@/theme";
 import PrayerCountdown from "@/components/PrayerCountdown";
 import { useSharedRequests } from "@/context/RequestsContext";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { PrayerRequest } from "@/data/request";
 import { Room } from "@/data/room";
 import { openDirections } from "@/lib/directions";
 import { formatTime, freeAgainAt, isExpired, isInProgress, START_OFFSETS } from "@/lib/requestTime";
@@ -46,7 +47,7 @@ export default function Index() {
     rooms, gender, now, requests, markDone,
     myRequestRoom, myJoinedRoom, activeRequestRow, activeJoinedRow, finishingRow,
     postRequest, leaveAction, leaveRequest, loadRequests, loadJoins, busy, loaded,
-    openRoomId, setOpenRoomId, setFocusRoomId, showToast,
+    openRoomId, setOpenRoomId, setFocusRoomId, showToast, explainAlreadyInRequest,
   } = useSharedRequests();
   const router = useRouter();
   const [panelMode, setPanelMode] = useState<"buttons" | "picker" | "leave">("buttons");
@@ -111,10 +112,19 @@ export default function Index() {
     return Object.fromEntries(northToSouth.map((r, i) => [r.id, i + 1]));
   }, [rooms]);
 
+  // The panel only offers Leave/Cancel/Done/Finishing for the user's request in the room it's at.
+  // Every other room shows Request, which explains what to do first, the same way Join does.
+  // Otherwise any room's panel would let the user leave a request somewhere else.
+  const inThisRoom = (row: PrayerRequest | undefined) =>
+    row !== undefined && row.room_id === selectedRoom?.id ? row : undefined;
+  const hereRequestRow = inThisRoom(activeRequestRow);
+  const hereJoinedRow = inThisRoom(activeJoinedRow);
+  const hereFinishingRow = inThisRoom(finishingRow);
+
   // The Leave confirm only makes sense while the user's request can still be left. If it starts
   // (or disappears) while the confirm is open, show the buttons again, which now offer Done.
   // Worked out on every render from the clock, so no effect is needed.
-  const leavingRow = activeRequestRow ?? activeJoinedRow;
+  const leavingRow = hereRequestRow ?? hereJoinedRow;
   const canLeave = leavingRow !== undefined && !isInProgress(leavingRow.start_time, now);
   const mode = panelMode === "leave" && !canLeave ? "buttons" : panelMode;
 
@@ -308,14 +318,14 @@ export default function Index() {
           </Pressable>
           {/* Once a request is in progress, the prayer is happening: "Done" ends it with no warning.
               Done only hides it here; deleting would lose it from the tally. */}
-          {activeRequestRow && isInProgress(activeRequestRow.start_time, now) ?
-          <Pressable style={[styles.requestButton, styles.doneButton]} onPress={() => markDone(activeRequestRow.id)}>
+          {hereRequestRow && isInProgress(hereRequestRow.start_time, now) ?
+          <Pressable style={[styles.requestButton, styles.doneButton]} onPress={() => markDone(hereRequestRow.id)}>
             <Text style={styles.cancelTitle} numberOfLines={1}>Done</Text>
             <Text style={styles.cancelDetail} numberOfLines={1}>
-              {myRequestRoom?.building} · {formatTime(activeRequestRow.start_time)}
+              {myRequestRoom?.building} · {formatTime(hereRequestRow.start_time)}
             </Text>
           </Pressable>
-          : activeRequestRow ?
+          : hereRequestRow ?
           <Pressable
             style={[styles.requestButton, styles.cancelButton, busy && styles.busyButton]}
             disabled={busy}
@@ -325,37 +335,37 @@ export default function Index() {
               {leaveAction === "leave" ? "Leave request" : "Cancel to start a new request"}
             </Text>
             <Text style={styles.cancelDetail} numberOfLines={1}>
-              {myRequestRoom?.building} · {formatTime(activeRequestRow.start_time)}
+              {myRequestRoom?.building} · {formatTime(hereRequestRow.start_time)}
             </Text>
           </Pressable>
-          : activeJoinedRow && isInProgress(activeJoinedRow.start_time, now) ?
-          <Pressable style={[styles.requestButton, styles.doneButton]} onPress={() => markDone(activeJoinedRow.id)}>
+          : hereJoinedRow && isInProgress(hereJoinedRow.start_time, now) ?
+          <Pressable style={[styles.requestButton, styles.doneButton]} onPress={() => markDone(hereJoinedRow.id)}>
             <Text style={styles.cancelTitle} numberOfLines={1}>Done</Text>
             <Text style={styles.cancelDetail} numberOfLines={1}>
-              {myJoinedRoom?.building} · {formatTime(activeJoinedRow.start_time)}
+              {myJoinedRoom?.building} · {formatTime(hereJoinedRow.start_time)}
             </Text>
           </Pressable>
-          : activeJoinedRow ?
+          : hereJoinedRow ?
           <Pressable style={[styles.requestButton, styles.cancelButton, busy && styles.busyButton]} disabled={busy} onPress={() => setPanelMode("leave")}>
             <Text style={styles.cancelTitle} numberOfLines={1}>Leave request</Text>
             <Text style={styles.cancelDetail} numberOfLines={1}>
-              {myJoinedRoom?.building} · {formatTime(activeJoinedRow.start_time)}
+              {myJoinedRoom?.building} · {formatTime(hereJoinedRow.start_time)}
             </Text>
           </Pressable>
-          : finishingRow ?
+          : hereFinishingRow ?
           // Waiting for the server to delete it. Tapping re-fetches; once it's gone,
           // myRequestId/myJoinedId come back null and the normal Request button returns.
           <Pressable style={[styles.requestButton, styles.finishingButton]} onPress={() => { loadRequests(); loadJoins(); }}>
             <Text style={styles.cancelTitle} numberOfLines={1}>Finishing up · tap to refresh</Text>
             <Text style={styles.cancelDetail} numberOfLines={1}>
-              You can request again from {formatTime(freeAgainAt(finishingRow.start_time))}
+              You can request again from {formatTime(freeAgainAt(hereFinishingRow.start_time))}
             </Text>
           </Pressable>
           :
           // Not offered until the first load is in (the user may already have a request that hasn't
           // arrived yet), nor while an action is on its way (a post shows the spinner here).
           <Pressable style={[styles.requestButton, (busy || !loaded) && styles.busyButton]}
-            disabled={busy || !loaded} onPress={() => setPanelMode("picker")}>
+            disabled={busy || !loaded} onPress={() => { if (!explainAlreadyInRequest("request")) setPanelMode("picker"); }}>
             {busy || !loaded
               ? <ActivityIndicator color={colors.paper} />
               : <Text style={styles.requestText}>Request</Text>}
