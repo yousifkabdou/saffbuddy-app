@@ -9,6 +9,7 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } fro
 import { isNetworkError } from "@/lib/errors";
 import { isOffline, OFFLINE_ERROR } from "@/lib/network";
 import { forgetThisDeviceToken } from "@/lib/pushTokens";
+import { clearLocalReminders } from "@/lib/reminderScheduler";
 import { openSupportEmail, SUPPORT_EMAIL } from "@/lib/support";
 import { Text } from "@/components/AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -77,6 +78,8 @@ export default function ProfileScreen() {
     }
     // The account's push tokens were deleted with it; drop this phone's copy too.
     forgetThisDeviceToken();
+    // And the reminders this phone scheduled for them (start reminder, prayer reminders).
+    clearLocalReminders();
     // Navigate first, then sign out. This screen sits on top of the tabs: closing both unmounts the
     // tabs layout and its auth listener, so only this code navigates. (Signing out first made the
     // layout redirect to login too, which could stack two login screens.)

@@ -13,6 +13,7 @@ import { gateFor } from "@/lib/gate";
 import { isNetworkError } from "@/lib/errors";
 import { useRetryWhenBack } from "@/hooks/useRetryWhenBack";
 import { colors } from "@/theme";
+import { clearLocalReminders } from "@/lib/reminderScheduler";
 
 export default function TabsLayout() {
 
@@ -79,7 +80,14 @@ export default function TabsLayout() {
   useEffect(() => { //checking the current session
     // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount; state is only set after the awaits, when data arrives
     checkSession();
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, newSession) => { setSession(newSession) });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, newSession) => {
+      // However the session ended (Sign Out, or a refresh token that expired or was revoked),
+      // drop the reminders this phone scheduled: the start reminder names the user's room, and
+      // the next person to sign in here shouldn't get it. Account deletion clears them itself
+      // (src/app/profile.tsx), since this layout has unmounted by the time it signs out.
+      if (event === "SIGNED_OUT") clearLocalReminders();
+      setSession(newSession);
+    });
 
     return () => {
       subscription.unsubscribe();

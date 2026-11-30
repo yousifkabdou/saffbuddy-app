@@ -48,3 +48,5 @@ Times Claude's code or review was wrong, and how it was caught.
   Caught by the /code-review spec sub-agent. Comment corrected and the gap documented in pushes.sql; whether to close it was left to the user, since "never mute the last leave" would reopen join/leave spam on a lone requester.
 - **2026-11-29:** Claude's first #49 SQL checks never tested that leave and handover pushes skip a member of the other gender, so dropping the gender filter in the member lookup would have passed.
   Caught by Claude's mutation run (10 deliberate bugs, one missed). Fixed with checks 55-60, which put a Woman in a Men's request as admin.
+- **2026-11-29:** Claude's #50 start reminder used one fixed notification id for every request. Tap handling skips a tap whose id it just handled, so while the app stayed open, the next request's reminder couldn't be tapped. Claude also cleared reminders only on the Sign Out button, so a session that ended by token expiry kept a reminder naming the room.
+  Caught by the /code-review sub-agents (spec and standards) before commit. Fixed with one id per request (old ones cancelled by prefix) and clearing in the tabs layout's SIGNED_OUT listener.

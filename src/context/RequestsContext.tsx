@@ -4,6 +4,8 @@ import { useRetryWhenBack } from "@/hooks/useRetryWhenBack";
 import { actionErrorMessage } from "@/lib/errors";
 import { isOffline } from "@/lib/network";
 import { membership } from "@/lib/membership";
+import { startReminderFor } from "@/lib/localReminders";
+import { syncStartReminder } from "@/lib/reminderScheduler";
 import { formatTime, freeAgainAt } from "@/lib/requestTime";
 import { supabase } from "@/lib/supabase";
 import { createContext, ReactNode, useContext, useEffect, useRef, useState } from "react";
@@ -44,6 +46,9 @@ function useSharedRequestsState() {
   const requestsState = useRequests(gender, (action, error) => showToast(actionErrorMessage(action, error)));
   const { requests, leaveAction, myRequestId, myJoinedId, joinRequest, requestsFailed, joinsFailed, loadRequests, loadJoins } = requestsState;
   const [now, setNow] = useState(() => Date.now()); // the clock, refreshed every 30s so time-based UI updates on its own
+  // Counts returns to the app, so the start reminder can be checked again then (the user may have
+  // just turned notifications on in iOS Settings while already in a request).
+  const [resumes, setResumes] = useState(0);
   // The request the user tapped Done on. Done deletes nothing: the server deletes the request
   // later and counts it in the tally (docs/adr/0001), so this only hides it on this phone.
   const [doneId, setDoneId] = useState<string | null>(null);
@@ -65,7 +70,10 @@ function useSharedRequestsState() {
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30 * 1000);
     const appState = AppState.addEventListener("change", (state) => {
-      if (state === "active") setNow(Date.now());
+      if (state === "active") {
+        setNow(Date.now());
+        setResumes((n) => n + 1);
+      }
     });
     return () => {
       clearInterval(timer);
@@ -124,6 +132,39 @@ function useSharedRequestsState() {
   // Their rooms, for the button labels ("Thompson Library · 1:40 PM").
   const myRequestRoom = rooms.find((room) => room.id === myRequestRow?.room_id);
   const myJoinedRoom = rooms.find((room) => room.id === myJoinedRow?.room_id);
+
+  // The start reminder follows whatever request the user is in right now, instead of being
+  // scheduled inside post/join and cancelled inside leave. That one rule covers every way in and
+  // out: posting, joining, leaving, cancelling, Done and expiry, plus any change seen through live
+  // updates while the app is open. A handover keeps the same request, start and room, so nothing
+  // here changes and the reminder stays.
+  // Known gap, accepted for v1: iOS fires the reminder even when the app isn't running, and only
+  // this code can cancel it. So if the user leaves on another device they're signed in on (or the
+  // request is deleted outside the app), this phone's reminder still fires unless the app is opened
+  // first. Harmless: tapping it shows the room with no request. Closing it would need a silent push
+  // to wake the app, which needs a native build and which iOS may delay or drop anyway.
+  // The effect depends on plain values (not the row objects) so it only runs when one of them
+  // actually changes, not on every 30-second clock tick.
+  const reminderRow = activeRequestRow ?? activeJoinedRow;
+  const reminderRoom = activeRequestRow ? myRequestRoom : myJoinedRoom;
+  const reminderId = reminderRow?.id;
+  const reminderStart = reminderRow?.start_time;
+  const reminderRoomId = reminderRoom?.id;
+  const reminderRoomName = reminderRoom?.building;
+  useEffect(() => {
+    // Until the first load, "in no request" just means "don't know yet"; cancelling then would
+    // drop a reminder that's still wanted.
+    if (!requestsState.loaded) return;
+    if (!reminderId || !reminderStart) {
+      syncStartReminder(null);
+      return;
+    }
+    // In a request but its room hasn't loaded (rooms failed): wait rather than cancel.
+    if (!reminderRoomId || !reminderRoomName) return;
+    const row = { id: reminderId, room_id: reminderRoomId, start_time: reminderStart };
+    syncStartReminder(startReminderFor(row, reminderRoomName, Date.now()));
+    // resumes isn't read inside; it's here so a return to the app re-runs this.
+  }, [requestsState.loaded, reminderId, reminderStart, reminderRoomId, reminderRoomName, resumes]);
 
   // A user can be in only one request. Before a Join or a new Request, check whether they already
   // are; if so, tell them what to do first (and where) instead of sending something the database

@@ -12,7 +12,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, View } from "react-native";
 import { Text } from "@/components/AppText";
 import TitlePill, { useTitleSpace } from "@/components/TitlePill";
-import type { PushDestination } from "@/lib/pushRouting";
+import type { RequestsTabParams } from "@/lib/pushRouting";
 
 // Every room the user can see, grouped with its requests, busiest room first (see sortRooms).
 export default function Requests() {
@@ -59,7 +59,7 @@ export default function Requests() {
   // The push can't say which request (docs/adr/0003), so it's worked out here once the data is in:
   // their own request, else the one they joined. If it has ended since, there's nothing to scroll
   // to and they just see the list. The param is cleared after, so it acts only once per tap.
-  const { show } = useLocalSearchParams<PushDestination["params"]>();
+  const { show } = useLocalSearchParams<RequestsTabParams>();
   const mineRoomId = (activeRequestRow ?? activeJoinedRow)?.room_id;
   useEffect(() => {
     if (show !== "mine" || !loaded) return;
