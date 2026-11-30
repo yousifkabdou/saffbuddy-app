@@ -286,11 +286,13 @@ revoke execute on function public.request_member_ids(uuid) from public, anon, au
    A leave is announced only if the join before it was (a join is unannounced when the cooldown
    muted it, or, rarely, when its push failed). Otherwise a join/leave loop would get past the
    join cooldown (#54): the joins would be muted but every leave would still push.
+   The cooldown row says when this joiner's last "joined" push for this request went out;
+   push_on_join sets it in the join's own transaction, where now() is the same as
+   joiners.joined_at. So last_pushed_at >= joined_at means "their latest join was announced".
+   Nothing new is stored.
+
    Known gap: if a muted rejoiner is the last to leave, the one person left isn't told "Everyone
-   else left" (they see it when they open the app). The cooldown
-   row says when this joiner's last "joined" push for this request went out; push_on_join sets it
-   in the join's own transaction, where now() is the same as joiners.joined_at. So
-   last_pushed_at >= joined_at means "their latest join was announced". Nothing new is stored.
+   else left" (they see it when they open the app).
 
    Not security definer: only leave_request_as (running as the owner) calls it, and clients can't
    execute it. Errors are caught: leaving never fails because of a push. */
