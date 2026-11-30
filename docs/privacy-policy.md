@@ -18,7 +18,8 @@ We collect as little as we can: SaffBuddy never keeps a record of who prayed whe
 | Your OSU email address | To sign you in with a one-time code. Only @osu.edu addresses can sign up, except one account we run for Apple's app review. | Until you delete your account |
 | Your first name | Shown to you on your profile | Until you delete your account |
 | Your gender (brother or sister) | To keep brothers' and sisters' requests and rooms separate | Until you delete your account |
-| Your current request or the request you joined (room and start time) | So others can see there is a congregation and join it | Deleted automatically about 10 minutes after the start time, or sooner if you cancel or leave |
+| Your current request or the request you joined (room and start time) | So others can see there is a congregation and join it | Deleted automatically about 10 minutes after the start time, or sooner if you cancel or leave (see the next row for the one thing kept after you leave) |
+| A record that you joined a request, kept if you leave it (which request, and when you last joined; never shown to anyone) | To stop someone joining and leaving over and over to flood the requester with notifications | Deleted with the request: about 10 minutes after its start time, or when it's cancelled |
 | Sign-in records kept by our login provider (such as the time and IP address of a sign-in) | Security and abuse prevention | Kept by Supabase under its own retention rules, which may extend after your account is deleted |
 | Technical logs of requests to our server (time, IP address and account ID; never which room) | Security and debugging | A few days, under Supabase's log retention |
 | Live-update signals (a timestamp and the brothers' or sisters' channel; no account or room) | Telling open screens to refresh | A few days, then deleted by Supabase |

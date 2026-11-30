@@ -64,11 +64,27 @@ create table if not exists public.push_receipts (
   asked_at timestamptz                -- when we asked Expo for it; null = not yet
 );
 
+/* Join cooldown (#54): without it, someone could join, leave and rejoin over and over and send the
+   requester a "joined" push every time. So each joiner gets at most one "joined" push per request
+   per minute; a different joiner is never muted by someone else's cooldown.
+   To recognise a rejoin, the row has to outlive the join itself (leaving deletes the joiners row),
+   but never the request: it's deleted with the request (expiry, cancel, the requester deleting
+   their account) or with the joiner's account. That's the one thing kept after someone leaves
+   (docs/adr/0001, note of 2026-11-29). */
+create table if not exists public.join_push_cooldowns (
+  request_id uuid not null references public.requests(id) on delete cascade,
+  member uuid not null references public.profiles(id) on delete cascade,
+  last_pushed_at timestamptz not null default now(),
+  primary key (request_id, member)
+);
+
 alter table public.push_in_flight enable row level security;
 alter table public.push_receipts enable row level security;
+alter table public.join_push_cooldowns enable row level security;
 -- No policies and no grants: only the database itself (postgres) uses these.
 revoke all on public.push_in_flight from anon, authenticated;
 revoke all on public.push_receipts from anon, authenticated;
+revoke all on public.join_push_cooldowns from anon, authenticated;
 
 
 /* Sends one kind of push to every phone of the given users. Expo takes at most 100 messages per
@@ -132,6 +148,9 @@ revoke execute on function public.send_push(uuid[], text) from public, anon, aut
    their tokens (RLS), and can't execute send_push(); the function's owner can. It only ever
    sends the fixed "joined" push for the row just inserted, so the joiner controls nothing else.
 
+   A rejoin within a minute of this joiner's last "joined" push for this request sends nothing
+   (join_push_cooldowns above).
+
    Any error while queueing is caught here, so the join goes ahead without a push. The warning
    names only the error code: the message could include a token. */
 create or replace function public.push_on_join()
@@ -140,14 +159,35 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  recipients uuid[];
+  due boolean;
 begin
   begin
-    perform public.send_push(array(
+    recipients := array(
       select r.requester
       from public.requests r
       join public.profiles p on p.id = r.requester and p.gender = r.gender
       where r.id = new.request_id and r.requester <> new.member
-    ), 'joined');
+    );
+    if cardinality(recipients) = 0 then
+      return null;
+    end if;
+
+    -- One statement both checks and claims the cooldown: a first join inserts the row, a rejoin
+    -- updates it only if the last push was at least a minute ago. Muted = no row returned, due
+    -- stays null. Being one statement, two joins at once can't both get through.
+    insert into public.join_push_cooldowns as c (request_id, member)
+    values (new.request_id, new.member)
+    on conflict (request_id, member) do update set last_pushed_at = now()
+      where c.last_pushed_at <= now() - interval '1 minute'
+    returning true into due;
+
+    -- If send_push fails, the exception below undoes the cooldown update too, so a push that
+    -- never went out doesn't mute the next join.
+    if due then
+      perform public.send_push(recipients, 'joined');
+    end if;
   exception when others then
     raise warning 'joined push not sent (%)', sqlstate;
   end;

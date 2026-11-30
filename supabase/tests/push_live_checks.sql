@@ -22,7 +22,7 @@ insert into results select '4 NEGATIVE: no function clients can run reaches pg_n
 insert into results select '5 NEGATIVE: no client rights on the push tables', 'false',
   (select bool_or(has_table_privilege(r, t, p))
    from unnest(array['anon', 'authenticated']) r,
-        unnest(array['public.push_in_flight', 'public.push_receipts']) t,
+        unnest(array['public.push_in_flight', 'public.push_receipts', 'public.join_push_cooldowns']) t,
         unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE']) p)::text;
 insert into results select '6 NEGATIVE: no client can execute the push functions', 'false',
   (select bool_or(has_function_privilege(r, f, 'EXECUTE'))
@@ -31,9 +31,14 @@ insert into results select '6 NEGATIVE: no client can execute the push functions
 insert into results select '7 push_on_join is security definer with search_path pinned', 'true',
   (select prosecdef and proconfig @> array['search_path=""'] from pg_proc
    where oid = 'public.push_on_join()'::regprocedure)::text;
-insert into results select '8 RLS is on for both push tables', 'true',
+insert into results select '8 RLS is on for the push tables', 'true',
   (select bool_and(relrowsecurity) from pg_class
-   where oid in ('public.push_in_flight'::regclass, 'public.push_receipts'::regclass))::text;
+   where oid in ('public.push_in_flight'::regclass, 'public.push_receipts'::regclass,
+                 'public.join_push_cooldowns'::regclass))::text;
+-- #54: cooldown rows must never outlive the request or the joiner's account.
+insert into results select '9 cooldowns are deleted with the request and with the joiner', 'profiles:c,requests:c',
+  (select string_agg(confrelid::regclass::text || ':' || confdeltype::text, ',' order by confrelid::regclass::text)
+   from pg_constraint where conrelid = 'public.join_push_cooldowns'::regclass and contype = 'f');
 
 select test, expected, actual, case when expected = actual then 'pass' else 'FAIL' end as result
 from results;
