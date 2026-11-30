@@ -3,6 +3,7 @@ import { describe, expect, it } from "@jest/globals";
 import { campusDay, formatCampusDate, formatCampusTime } from "@/lib/campusTime";
 import { dailyTimes, nextPrayer } from "@/lib/prayerTimes";
 import { formatTime } from "@/lib/requestTime";
+import { DEFAULT_PRAYER_SWITCHES, planPrayerReminders, startReminderFor } from "@/lib/localReminders";
 
 // Whatever time zone the phone is set to, the app shows campus prayers and campus times.
 // Every expectation here is the same in every zone. npm test runs this file in Columbus time and
@@ -43,5 +44,22 @@ describe(`phone set to ${phoneZone}`, () => {
   it("campusDay gives the Columbus calendar day", () => {
     const d = campusDay(new Date("2026-11-23T03:00:00Z")); // 22:00 Nov 22 in Columbus
     expect([d.getFullYear(), d.getMonth(), d.getDate()]).toEqual([2026, 10, 22]);
+  });
+
+  it("prayer reminders fire at the campus times, one Fajr per campus day, across the clock change", () => {
+    // 3:00 AM Oct 31 in Columbus; clocks fall back on Nov 1.
+    const plan = planPrayerReminders(new Date("2026-10-31T07:00:00Z"), DEFAULT_PRAYER_SWITCHES);
+    const fajrs = plan.filter((r) => r.title === "It's Fajr time").slice(0, 3);
+    expect(fajrs.map((r) => `${formatCampusDate(r.fireAt)} ${formatCampusTime(r.fireAt)}`)).toEqual([
+      "Saturday, October 31 6:44 AM",
+      "Sunday, November 1 5:45 AM",
+      "Monday, November 2 5:46 AM",
+    ]);
+  });
+
+  it("the start reminder names the start in campus time", () => {
+    const request = { id: "r", room_id: "room", start_time: "2026-11-23T18:40:00Z" };
+    const r = startReminderFor(request, "Thompson Library", new Date("2026-11-23T18:20:00Z").getTime());
+    expect(r?.body).toBe("Thompson Library at 1:40 PM, in 5 minutes.");
   });
 });

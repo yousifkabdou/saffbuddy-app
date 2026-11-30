@@ -33,7 +33,8 @@ function timesForDay(day: Date): NextPrayer[] {
 }
 
 // The five daily prayers in order: the timetable without Shurooq, which isn't a prayer.
-function prayersOn(day: Date): NextPrayer[] {
+// day is a campus day from campusDay() (src/lib/campusTime.ts).
+export function prayersOn(day: Date): NextPrayer[] {
   return timesForDay(day).filter((p) => p.name !== "Shurooq");
 }
 
