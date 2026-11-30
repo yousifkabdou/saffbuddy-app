@@ -97,7 +97,7 @@ select pg_temp.check('1 m1 posts a request', 'ok:1', pg_temp.post_as('m1'));
 select pg_temp.check('2 every Man not in a request gets "new_request", nobody else',
   'm2:new_request,m3:new_request,m4:new_request', pg_temp.got());
 select pg_temp.check('3 the copy',
-  'new_request=Someone is requesting a Saffbuddy|Open SaffBuddy to see where and when. Multiply your reward and join!',
+  'new_request=SaffBuddy request!|Open SaffBuddy to see where and when. Multiply your reward and join!',
   pg_temp.copy());
 
 -- ---------- 2. A joiner leaves ----------
@@ -107,12 +107,12 @@ select pg_temp.reset_mark();
 select pg_temp.check('6 m3 leaves', 'ok:1', pg_temp.leave_as('m3'));
 select pg_temp.check('7 everyone still in it (requester and joiner) gets "left"; not the leaver',
   'm1:left,m2:left', pg_temp.got());
-select pg_temp.check('8 the copy', 'left=Someone left your request|Stay with your Saffbuddies to multiply your reward!',
+select pg_temp.check('8 the copy', 'left=Someone left your request|Stay with your SaffBuddies to multiply your reward!',
   pg_temp.copy());
 select pg_temp.reset_mark();
 select pg_temp.check('9 m2 leaves', 'ok:1', pg_temp.leave_as('m2'));
 select pg_temp.check('10 the one person left gets the alone variant', 'm1:left_alone', pg_temp.got());
-select pg_temp.check('11 the copy', 'left_alone=Everyone else left your request|InshaAllah another joins.',
+select pg_temp.check('11 the copy', 'left_alone=Everyone else left your request|InshaAllah others join.',
   pg_temp.copy());
 
 -- ---------- 3. The requester leaves: handover ----------
@@ -127,13 +127,13 @@ select pg_temp.check('15 handed to m4', 'true', (pg_temp.req('m4') is not null):
 select pg_temp.check('16 the new requester gets "now_yours", the other joiner "left"; not the leaver',
   'm3:left,m4:now_yours', pg_temp.got());
 select pg_temp.check('17 the copy',
-  'left=Someone left your request|Stay with your Saffbuddies to multiply your reward!;now_yours=This request is now yours|The original requester left. Stay with your Saffbuddies to multiply your reward!',
+  'left=Someone left your request|Stay with your SaffBuddies to multiply your reward!;now_yours=This request is now yours|The original requester left. Stay with your SaffBuddies to multiply your reward!',
   pg_temp.copy());
 select pg_temp.reset_mark();
 select pg_temp.check('18 m4 leaves too', 'ok:1', pg_temp.leave_as('m4'));
 select pg_temp.check('19 handed to m3, who is now alone: the alone variant', 'm3:now_yours_alone', pg_temp.got());
 select pg_temp.check('20 the copy',
-  'now_yours_alone=This request is now yours|The original requester left. InshaAllah another joins.', pg_temp.copy());
+  'now_yours_alone=This request is now yours|The original requester left. InshaAllah others join.', pg_temp.copy());
 select pg_temp.reset_mark();
 select pg_temp.check('21 m3 cancels (alone)', 'ok:1', pg_temp.leave_as('m3'));
 select pg_temp.check('22 NEGATIVE: a cancel sends nothing', 'none', pg_temp.got());

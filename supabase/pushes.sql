@@ -108,23 +108,23 @@ begin
   -- A new kind also needs adding to src/lib/pushRouting.ts if tapping it should open the user's request.
   case kind
     when 'joined' then
-      msg_title := 'A Saffbuddy joined your request';
+      msg_title := 'A SaffBuddy joined!';
       msg_body := 'May Allah accept your prayer and multiply the reward!';
     when 'new_request' then
-      msg_title := 'Someone is requesting a Saffbuddy';
+      msg_title := 'SaffBuddy request!';
       msg_body := 'Open SaffBuddy to see where and when. Multiply your reward and join!';
     when 'left' then
       msg_title := 'Someone left your request';
-      msg_body := 'Stay with your Saffbuddies to multiply your reward!';
+      msg_body := 'Stay with your SaffBuddies to multiply your reward!';
     when 'left_alone' then
       msg_title := 'Everyone else left your request';
-      msg_body := 'InshaAllah another joins.';
+      msg_body := 'InshaAllah others join.';
     when 'now_yours' then
       msg_title := 'This request is now yours';
-      msg_body := 'The original requester left. Stay with your Saffbuddies to multiply your reward!';
+      msg_body := 'The original requester left. Stay with your SaffBuddies to multiply your reward!';
     when 'now_yours_alone' then
       msg_title := 'This request is now yours';
-      msg_body := 'The original requester left. InshaAllah another joins.';
+      msg_body := 'The original requester left. InshaAllah others join.';
     else
       raise exception 'unknown push kind' using errcode = '22023';
   end case;

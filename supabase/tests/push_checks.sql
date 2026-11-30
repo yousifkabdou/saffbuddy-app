@@ -111,7 +111,7 @@ select pg_temp.check('3 sent to both of p1''s phones and nobody else',
 select pg_temp.check('4 NEGATIVE: the joiner, the bystander and the other gender got nothing', '0',
   (select count(*) from pg_temp.messages() m
    where m ->> 'to' in ('ExponentPushToken[p2a]', 'ExponentPushToken[p3a]', 'ExponentPushToken[w1a]'))::text);
-select pg_temp.check('5 the copy', 'A Saffbuddy joined your request|May Allah accept your prayer and multiply the reward!',
+select pg_temp.check('5 the copy', 'A SaffBuddy joined!|May Allah accept your prayer and multiply the reward!',
   (select string_agg(distinct (m ->> 'title') || '|' || (m ->> 'body'), ';') from pg_temp.messages() m));
 select pg_temp.check('6 each message has only to, title, body, sound and data', 'body,data,sound,title,to',
   (select string_agg(distinct k, ',' order by k) from pg_temp.messages() m, jsonb_object_keys(m) k));
