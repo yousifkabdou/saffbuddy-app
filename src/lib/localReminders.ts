@@ -45,10 +45,8 @@ export function startReminderFor(request: PrayerRequest, roomName: string, now: 
   };
 }
 
-// The prayer reminder types. Stored on the phone; the Notifications screen (#51) will let the user
-// change them. Until then the defaults decided in #45 apply: at prayer time on, 30 minutes before off.
+// The prayer reminder types, as set on the Notifications screen (src/lib/notificationSettings.ts).
 export type PrayerReminderSwitches = { atPrayerTime: boolean; before30: boolean };
-export const DEFAULT_PRAYER_SWITCHES: PrayerReminderSwitches = { atPrayerTime: true, before30: false };
 
 // iOS keeps at most 64 pending notifications per app and silently drops the rest. Both prayer types
 // for 6 days is 60, which leaves room for the start reminder.

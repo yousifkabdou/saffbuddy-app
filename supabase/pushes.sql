@@ -90,7 +90,11 @@ revoke all on public.join_push_cooldowns from anon, authenticated;
 
 
 /* Sends one kind of push to every phone of the given users. Expo takes at most 100 messages per
-   request, so it's split into batches. Users with no phones are simply skipped.
+   request, so it's split into batches. Users with no phones are simply skipped, and so are users
+   who turned this kind off on the Notifications screen (notification_settings.sql, #51).
+   The switches are applied here, the one place every push goes through, rather than in each
+   trigger: the triggers still decide who *could* be told (push_on_join's flood cooldown relies on
+   that), and a new kind can't forget the switches, because it has to be added to the case below.
    Not security definer: only push_on_join() and future triggers (running as the owner) call it,
    and clients can't execute it (revoked below). Raises on an unknown kind; callers catch that. */
 create or replace function public.send_push(recipients uuid[], kind text)
@@ -101,6 +105,9 @@ as $$
 declare
   msg_title text;
   msg_body text;
+  -- Which switch stops this kind: 'new_request', 'joined', 'someone_left', or 'master' for
+  -- "now yours", which only the "All notifications" switch stops (see notification_settings.sql).
+  switch text;
   batch text[];
   http_id bigint;
 begin
@@ -110,21 +117,27 @@ begin
     when 'joined' then
       msg_title := 'A SaffBuddy joined!';
       msg_body := 'May Allah accept your prayer and multiply the reward!';
+      switch := 'joined';
     when 'new_request' then
       msg_title := 'SaffBuddy request!';
       msg_body := 'Open SaffBuddy to see where and when. Multiply your reward and join!';
+      switch := 'new_request';
     when 'left' then
       msg_title := 'Someone left your request';
       msg_body := 'Stay with your SaffBuddies to multiply your reward!';
+      switch := 'someone_left';
     when 'left_alone' then
       msg_title := 'Everyone else left your request';
       msg_body := 'InshaAllah others join.';
+      switch := 'someone_left';
     when 'now_yours' then
       msg_title := 'This request is now yours';
       msg_body := 'The original requester left. Stay with your SaffBuddies to multiply your reward!';
+      switch := 'master';
     when 'now_yours_alone' then
       msg_title := 'This request is now yours';
       msg_body := 'The original requester left. InshaAllah others join.';
+      switch := 'master';
     else
       raise exception 'unknown push kind' using errcode = '22023';
   end case;
@@ -133,8 +146,20 @@ begin
     select array_agg(token order by token)
     from (
       select token, (row_number() over (order by token) - 1) / 100 as chunk
-      from public.push_tokens
-      where owner = any (recipients)
+      from public.push_tokens pt
+      where pt.owner = any (recipients)
+        -- Skip users who switched it off. "not exists ... off" rather than "exists ... on", so a
+        -- user without a settings row gets the defaults (everything on) instead of nothing.
+        and not exists (
+          select 1 from public.notification_settings s
+          where s.owner = pt.owner
+            and not (s.enabled and case switch
+                                     when 'new_request' then s.new_request
+                                     when 'joined' then s.joined
+                                     when 'someone_left' then s.someone_left
+                                     else true -- 'master': only enabled counts
+                                   end)
+        )
     ) t
     group by chunk
     order by chunk
@@ -330,8 +355,8 @@ revoke execute on function public.push_on_leave(uuid, uuid, timestamptz) from pu
    (leave_request_as in joins.sql). The new requester gets "This request is now yours" (the alone
    variant if nobody else is left); every other joiner gets "Someone left", the same push as for
    a joiner leaving, since joiners can't see who the requester was.
-   "now yours" ignores the notification switches when they arrive (#51): nobody should miss
-   becoming responsible for a request. Same rules as push_on_leave otherwise. */
+   "now yours" ignores the "someone leaves" switch (#51): nobody should miss becoming responsible
+   for a request. Only "All notifications" off stops it (send_push). Same rules as push_on_leave otherwise. */
 create or replace function public.push_on_handover(req uuid, new_requester uuid)
 returns void
 language plpgsql
