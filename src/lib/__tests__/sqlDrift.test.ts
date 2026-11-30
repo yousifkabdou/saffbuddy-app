@@ -33,6 +33,11 @@ function droppedPolicies(text: string): { name: string; at: number }[] {
   return [...text.matchAll(/drop policy if exists "([^"]+)"/g)].map((m) => ({ name: m[1], at: m.index }));
 }
 
+// Every "grant ... ;" statement, whitespace squashed and "public." dropped (as for policies).
+function grants(text: string): string[] {
+  return [...text.matchAll(/^\s*grant [\s\S]*?;/gm)].map((m) => m[0].replace(/public\./g, "").replace(/\s+/g, " ").trim());
+}
+
 // Migrations in the order they're run on the live project (and in run-sql-checks.mjs).
 const MIGRATIONS = ["hardening_2026_11_23.sql", "handover_2026_11_28.sql", "request_pushes_2026_11_29.sql"];
 
@@ -67,6 +72,13 @@ describe("the migrations and the schema files define the same SQL", () => {
   // A dropped policy must be gone from the schema too, or a fresh project would still have it.
   it.each(Object.keys(pols))("policy %s", (name) => {
     expect(policies(schema)[name] ?? null).toBe(pols[name]);
+  });
+
+  // Grants too: re-running an old migration (by mistake, or to re-apply one part of it) must not
+  // hand back a right the schema has since taken away, e.g. direct deletes that skip the handover.
+  it.each(MIGRATIONS)("every grant in %s is also in the schema files", (file) => {
+    const schemaGrants = grants([schema, ...["rooms.sql", "push_tokens.sql", "pushes.sql"].map(sql)].join("\n"));
+    expect(grants(sql(file)).filter((g) => !schemaGrants.includes(g))).toEqual([]);
   });
 
   it("finds the blocks it compares (so an empty match can't pass silently)", () => {
