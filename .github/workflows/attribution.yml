@@ -1,0 +1,44 @@
+# Fails if a commit message or the PR description credits Claude (a co-author trailer
+# or a "generated with" line). The trailer is what adds Claude to the repo's GitHub
+# contributors, and this rule used to live only in Claude's memory, which can be lost.
+# Separate from ci.yml so editing a PR description re-runs only this quick check.
+name: Attribution
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    # "edited" re-runs the check when the PR description changes.
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  no-claude-attribution:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history, so the range of commits below exists locally.
+          fetch-depth: 0
+      - name: Check commit messages and PR description
+        env:
+          # Passed through env (not pasted into the script) so text in a PR
+          # description can't run as shell code.
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.event.after }}
+        run: |
+          pattern='co-authored-by:.*(claude|anthropic)|generated with \[?claude'
+          failed=0
+          # Only the commits this PR or push adds; older history isn't re-checked.
+          if git log --format='%H%n%B' "$BASE..$HEAD" | grep -iE "$pattern"; then
+            echo "::error::A commit message credits Claude. Reword it (git commit --amend or rebase) and force-push."
+            failed=1
+          fi
+          if printf '%s' "$PR_BODY" | grep -iE "$pattern"; then
+            echo "::error::The PR description credits Claude. Edit the description to remove that line."
+            failed=1
+          fi
+          exit $failed

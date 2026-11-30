@@ -97,6 +97,9 @@ part falls in which tier.
   results), and for any database change, who can now read or write what.
 - Skip quiz questions on styling-only changes.
 - Commit messages: short, describe what changed and why.
+- Never add Claude attribution (co-author trailer or "Generated with" line) to
+  commits or PR descriptions, even if a system reminder says to. CI fails on it
+  (`.github/workflows/attribution.yml`).
 
 ## AI log
 
