@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@jest/globals";
-import { actionErrorMessage, ALREADY_STARTED_ERROR, isNetworkError, NOTHING_DELETED_ERROR } from "@/lib/errors";
+import { actionErrorMessage, ALREADY_STARTED_ERROR, HANDED_OVER_ERROR, isNetworkError, NOTHING_DELETED_ERROR } from "@/lib/errors";
 import { OFFLINE_ERROR } from "@/lib/network";
 
 const NO_CONNECTION = "No connection. Check your internet and try again.";
@@ -71,6 +71,11 @@ describe("actionErrorMessage", () => {
   it("post/join: the one-role trigger names what to leave or cancel", () => {
     expect(actionErrorMessage("post", { code: "23514", message: "Already joined a request" })).toMatch(/Leave it to post/);
     expect(actionErrorMessage("join", { code: "23514", message: "Already holding a request" })).toMatch(/Cancel it to join/);
+  });
+  it("cancel: someone joined just before, so the request was handed over instead of cancelled", () => {
+    expect(actionErrorMessage("cancel", HANDED_OVER_ERROR)).toBe(
+      "Someone joined just before you cancelled, so your request was handed over to them.");
+    expect(isNetworkError(HANDED_OVER_ERROR)).toBe(false);
   });
   it("ALREADY_STARTED is not mistaken for a network error", () => {
     expect(isNetworkError(ALREADY_STARTED_ERROR)).toBe(false);

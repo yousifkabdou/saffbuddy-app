@@ -25,7 +25,13 @@ export const NOTHING_DELETED_ERROR: AppError = { code: NOTHING_DELETED, message:
 // that has already started (a confirm left open past the start). The database refuses it too.
 export const ALREADY_STARTED = "ALREADY_STARTED";
 export const ALREADY_STARTED_ERROR: AppError = { code: ALREADY_STARTED, message: "request already started" };
-const ALREADY_STARTED_MESSAGE = "It's already started. Tap Done when you've prayed.";
+// Not an error from the server either: the user tapped Cancel (the app thought they were alone),
+// but someone had just joined, so leave_request() handed the request over instead of deleting it.
+// Told so they don't think it was cancelled for everyone.
+export const HANDED_OVER = "HANDED_OVER";
+export const HANDED_OVER_ERROR: AppError = { code: HANDED_OVER, message: "handed over instead of cancelled" };
+
+const ALREADY_STARTED_MESSAGE ="It's already started. Tap Done when you've prayed.";
 
 // No code + a fetch/network message = the request never reached the database.
 // "abort" covers our own timeout (fetchWithTimeout in src/lib/supabase.ts), which comes back
@@ -59,6 +65,7 @@ export function actionErrorMessage(action: RequestAction, error: AppError): stri
     case "cancel":
       if (error.code === ALREADY_STARTED) return ALREADY_STARTED_MESSAGE;
       if (error.code === NOTHING_DELETED) return "Couldn't cancel. Your request may have already started or ended.";
+      if (error.code === HANDED_OVER) return "Someone joined just before you cancelled, so your request was handed over to them.";
       return "Couldn't cancel your request. Try again.";
   }
 }

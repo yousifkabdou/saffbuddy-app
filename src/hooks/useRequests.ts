@@ -1,5 +1,5 @@
 import { PrayerRequest } from "@/data/request";
-import { ALREADY_STARTED_ERROR, AppError, NOTHING_DELETED_ERROR, RequestAction } from "@/lib/errors";
+import { ALREADY_STARTED_ERROR, AppError, HANDED_OVER_ERROR, NOTHING_DELETED_ERROR, RequestAction } from "@/lib/errors";
 import { isOffline, OFFLINE_ERROR } from "@/lib/network";
 import { leaveKind } from "@/lib/membership";
 import { isInProgress } from "@/lib/requestTime";
@@ -183,6 +183,9 @@ export function useRequests(
     if (outcome === "too_late") onActionError(action, ALREADY_STARTED_ERROR);
     else if (outcome === null) onActionError(action, NOTHING_DELETED_ERROR);
     else {
+      // The button said Cancel (no joiners had shown up on this phone yet), but the server saw one
+      // and handed the request over. The user is still out of it, but should know it carries on.
+      if (outcome === "handed_over" && action === "cancel") onActionError(action, HANDED_OVER_ERROR);
       setMyRequestId(null);
       setMyJoinedId(null);
     }
