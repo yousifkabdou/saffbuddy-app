@@ -3,7 +3,8 @@ import { describe, expect, it } from "@jest/globals";
 import { campusDay, formatCampusDate, formatCampusTime } from "@/lib/campusTime";
 import { dailyTimes, nextPrayer } from "@/lib/prayerTimes";
 import { formatTime } from "@/lib/requestTime";
-import { DEFAULT_PRAYER_SWITCHES, planPrayerReminders, startReminderFor } from "@/lib/localReminders";
+import { planPrayerReminders, startReminderFor } from "@/lib/localReminders";
+import { DEFAULT_LOCAL_SWITCHES } from "@/lib/notificationSettings";
 
 // Whatever time zone the phone is set to, the app shows campus prayers and campus times.
 // Every expectation here is the same in every zone. npm test runs this file in Columbus time and
@@ -48,7 +49,7 @@ describe(`phone set to ${phoneZone}`, () => {
 
   it("prayer reminders fire at the campus times, one Fajr per campus day, across the clock change", () => {
     // 3:00 AM Oct 31 in Columbus; clocks fall back on Nov 1.
-    const plan = planPrayerReminders(new Date("2026-10-31T07:00:00Z"), DEFAULT_PRAYER_SWITCHES);
+    const plan = planPrayerReminders(new Date("2026-10-31T07:00:00Z"), DEFAULT_LOCAL_SWITCHES);
     const fajrs = plan.filter((r) => r.title === "It's Fajr time").slice(0, 3);
     expect(fajrs.map((r) => `${formatCampusDate(r.fireAt)} ${formatCampusTime(r.fireAt)}`)).toEqual([
       "Saturday, October 31 6:44 AM",

@@ -14,7 +14,8 @@ import { useBottomTabBarHeight } from "expo-router/js-tabs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { syncPushToken } from "@/lib/pushTokens";
 import type { MapParams } from "@/lib/pushRouting";
-import { replanPrayerReminders } from "@/lib/reminderScheduler";
+import { applyNotificationSwitches } from "@/lib/reminderScheduler";
+import { refreshAllOnCopy } from "@/lib/notificationStore";
 import { ActivityIndicator, AppState, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "@/components/AppText";
 import MapView, { MapMarker, Marker } from "react-native-maps";
@@ -99,8 +100,11 @@ export default function Index() {
       // stack. Asks only the first time; otherwise it keeps this phone's push token up to date.
       await syncPushToken();
       // Then roll the prayer reminders forward. After the prompt, so a first-time user who just
-      // said yes gets them now rather than on their next open.
-      await replanPrayerReminders();
+      // said yes gets them now rather than on their next open. First fetch the account's "All
+      // notifications" switch, in case it was changed on another phone or before a reinstall;
+      // applying it covers the start reminder as well as the prayer reminders.
+      await refreshAllOnCopy();
+      await applyNotificationSwitches();
     };
     check();
     const appState = AppState.addEventListener("change", (state) => {

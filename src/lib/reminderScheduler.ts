@@ -1,7 +1,7 @@
 import * as Notifications from "expo-notifications";
-import {
-  DEFAULT_PRAYER_SWITCHES, LocalReminder, planPrayerReminders, prayerIdsToCancel, startIdsToCancel,
-} from "@/lib/localReminders";
+import { LocalReminder, planPrayerReminders, prayerIdsToCancel, startIdsToCancel } from "@/lib/localReminders";
+import { effectiveLocalSwitches, wantedStartReminder } from "@/lib/notificationSettings";
+import { forgetAllOnCopy, readAllOnCopy, readLocalSwitches } from "@/lib/notificationStore";
 import { supabase } from "@/lib/supabase";
 
 // Hands the reminders worked out in src/lib/localReminders.ts to iOS. Nothing here decides what
@@ -38,31 +38,57 @@ async function pendingIds() {
   return (await Notifications.getAllScheduledNotificationsAsync()).map((n) => n.identifier);
 }
 
+// The switches as they apply right now (src/lib/notificationSettings.ts), read when each change
+// runs, so a change waiting in the queue uses the latest ones.
+function currentSwitches() {
+  return effectiveLocalSwitches(readLocalSwitches(), readAllOnCopy());
+}
+
+// The start reminder for the request the user is in, as RequestsContext last gave it. Kept so
+// that turning the start reminder switch back on (applyNotificationSwitches) can schedule it
+// without waiting for the request to change. startKnown: whether RequestsContext has said yet.
+// Until it has (just after launch, or requests failed to load), null means "don't know", and
+// the pending reminder must be left alone rather than cancelled.
+let startReminder: LocalReminder | null = null;
+let startKnown = false;
+
 // Make the pending start reminder match the request the user is in: schedule it and cancel any
 // other request's, or cancel them all when they're in none or it's too late (reminder = null).
 export function syncStartReminder(reminder: LocalReminder | null): Promise<void> {
-  return enqueue("start reminder", async () => {
-    const wanted = reminder && (await allowed()) ? reminder : null;
-    for (const id of startIdsToCancel(await pendingIds(), wanted)) {
-      await Notifications.cancelScheduledNotificationAsync(id);
-    }
-    if (wanted) await schedule(wanted);
-  });
+  startReminder = reminder;
+  startKnown = true;
+  return enqueue("start reminder", () => applyStartReminder(reminder));
 }
 
-// Plan the next ~6 days of prayer reminders again. Called on every app open (the map's
-// permission check), so the plan keeps rolling forward. Drops the ones the new plan no longer
-// has, then schedules the plan; ids that are already pending are just replaced, never doubled.
-export function replanPrayerReminders(): Promise<void> {
-  return enqueue("prayer reminders", async () => {
-    // Refused, or signed out while this was waiting in the queue (sign-out during the map's
-    // permission check): plan nothing, which also clears any left over.
-    const { data } = await supabase.auth.getSession();
-    const wanted = data.session !== null && (await allowed());
-    const plan = wanted ? planPrayerReminders(new Date(), DEFAULT_PRAYER_SWITCHES) : [];
-    const stale = prayerIdsToCancel(await pendingIds(), plan);
-    for (const id of stale) await Notifications.cancelScheduledNotificationAsync(id);
-    for (const r of plan) await schedule(r);
+async function applyStartReminder(reminder: LocalReminder | null) {
+  const wanted = (await allowed()) ? wantedStartReminder(reminder, currentSwitches(), Date.now()) : null;
+  for (const id of startIdsToCancel(await pendingIds(), wanted)) {
+    await Notifications.cancelScheduledNotificationAsync(id);
+  }
+  if (wanted) await schedule(wanted);
+}
+
+// Plan the next ~6 days of prayer reminders again. Run on every app open (the map's permission
+// check, through applyNotificationSwitches), so the plan keeps rolling forward. Drops the ones the
+// new plan no longer has, then schedules the plan; ids already pending are replaced, never doubled.
+async function applyPrayerReminders() {
+  // Refused, or signed out while this was waiting in the queue (sign-out during the map's
+  // permission check): plan nothing, which also clears any left over.
+  const { data } = await supabase.auth.getSession();
+  const wanted = data.session !== null && (await allowed());
+  const plan = wanted ? planPrayerReminders(new Date(), currentSwitches()) : [];
+  const stale = prayerIdsToCancel(await pendingIds(), plan);
+  for (const id of stale) await Notifications.cancelScheduledNotificationAsync(id);
+  for (const r of plan) await schedule(r);
+}
+
+// The switches may have changed (on the Notifications screen, or "All notifications" on another
+// phone): schedule or cancel both kinds straight away. Also the every-open re-plan (the map).
+export function applyNotificationSwitches(): Promise<void> {
+  // Read when it runs, not now: a request change queued before this one has updated it by then.
+  return enqueue("notification switches", async () => {
+    if (startKnown) await applyStartReminder(startReminder);
+    await applyPrayerReminders();
   });
 }
 
@@ -70,5 +96,9 @@ export function replanPrayerReminders(): Promise<void> {
 // reminder names the user's room, and the next person to sign in here shouldn't get it. Prayer
 // reminders come back on that person's first map visit.
 export function clearLocalReminders(): Promise<void> {
+  startReminder = null;
+  startKnown = false;
+  // The account's "All notifications" copy goes too; the phone-only switches stay (this phone's).
+  forgetAllOnCopy();
   return enqueue("clear reminders", () => Notifications.cancelAllScheduledNotificationsAsync());
 }
