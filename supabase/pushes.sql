@@ -72,7 +72,7 @@ create table if not exists public.push_receipts (
    To recognise a rejoin, the row has to outlive the join itself (leaving deletes the joiners row),
    but never the request: it's deleted with the request (expiry, cancel, the requester deleting
    their account) or with the joiner's account. That's the one thing kept after someone leaves
-   (docs/adr/0001, note of 2026-11-29). */
+   (docs/adr/0001, note of 2026-11-30). */
 create table if not exists public.join_push_cooldowns (
   request_id uuid not null references public.requests(id) on delete cascade,
   member uuid not null references public.profiles(id) on delete cascade,

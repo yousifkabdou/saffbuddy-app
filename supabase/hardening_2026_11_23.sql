@@ -1,7 +1,8 @@
 /* Security hardening, 2026-11-23. Run ONCE on the live project in the SQL Editor, as a whole.
-   It's safe to run again: every step replaces or re-creates its object. But since 2026-11-28,
-   running it again re-grants direct deletes that handover_2026_11_28.sql removed (steps 1 and 4),
-   so if you ever do, run handover_2026_11_28.sql again straight after.
+   It's safe to run again: every step replaces or re-creates its object. Steps 1 and 4 were
+   updated on 2026-11-30 to match handover_2026_11_28.sql (no direct deletes, joiners can't set
+   joined_at), so running it again no longer undoes the handover's rules. sqlDrift.test.ts checks
+   its grants against the schema files.
 
    Before running it: the checks in supabase/tests/ pass locally (npm test runs them on a
    local Postgres with the schema files plus this migration).
@@ -27,9 +28,10 @@ begin;
 revoke all on public.profiles, public.requests, public.joiners, public.rooms, public.congregation_tally
   from anon, authenticated;
 grant insert, select on public.profiles to authenticated;
-grant insert, delete on public.requests to authenticated;
+grant insert on public.requests to authenticated;
 grant select (id, room_id, start_time, gender) on public.requests to authenticated;
-grant select, delete, insert on public.joiners to authenticated;
+grant select on public.joiners to authenticated;
+grant insert (member, request_id) on public.joiners to authenticated;
 grant select on public.rooms to authenticated;
 
 -- 2. Names
@@ -106,23 +108,13 @@ create trigger keep_osu_email
 before update of email, email_change on auth.users
 for each row execute function public.keep_osu_email();
 
--- 4. Cancel / Leave only before the join cutoff
+-- 4. Cancel / Leave only before the join cutoff. The cutoff now lives in leave_request_as()
+--    (joins.sql), and clients can't delete rows directly, so this step only removes the old
+--    delete policies (originally it re-created them with the cutoff).
 drop policy if exists "user can only delete their request" on public.requests;
 drop policy if exists "requesters cancel only before the join cutoff" on public.requests;
 drop policy if exists "joiners can delete their request" on public.joiners;
 drop policy if exists "joiners leave only before the join cutoff" on public.joiners;
-create policy "requesters cancel only before the join cutoff"
-on public.requests
-for delete
-to authenticated
-using (requester = auth.uid() and start_time > now() - interval '2 minutes');
-
-create policy "joiners leave only before the join cutoff"
-on public.joiners
-for delete
-to authenticated
-using (member = auth.uid()
-and (select start_time from public.requests where id = request_id) > now() - interval '2 minutes');
 
 -- 5 and 6. post_request() and one-role triggers
 create or replace function public.post_request(room uuid, minutes integer)
