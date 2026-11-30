@@ -10,3 +10,4 @@ Notifications sent from our server travel through Expo's push service and Apple 
 
 - The push payload carries no room or request ID either, since an ID can be mapped back to a room. Tapping a server push opens the Requests tab, and the app works out which request it concerns after loading.
 - Expo and Apple still see that some notification reached a phone at a given time; that metadata is unavoidable with any push.
+- Accepted (2026-11-29, #49): a "new request" push reaches every user of one gender at the same moment, so over time Expo or Apple could sort phones into two groups that match gender. That's timing metadata, not content; the alternative (delaying or mixing sends) wasn't worth it for v1.

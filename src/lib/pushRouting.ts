@@ -10,9 +10,9 @@ export type PushDestination = {
   params: { show?: "mine" };
 };
 
-// Kinds about a request the user is in. The rest (e.g. "new request", in #49) just open the list.
+// Kinds about a request the user is in. The rest ("new_request": they aren't in one) just open the list.
 // The kinds the server sends, and their copy, are in send_push() in supabase/pushes.sql.
-const ABOUT_MY_REQUEST = new Set(["joined"]);
+const ABOUT_MY_REQUEST = new Set(["joined", "left", "left_alone", "now_yours", "now_yours_alone"]);
 
 export function pushDestination(data: unknown): PushDestination | null {
   const kind = typeof data === "object" && data !== null ? (data as { kind?: unknown }).kind : undefined;

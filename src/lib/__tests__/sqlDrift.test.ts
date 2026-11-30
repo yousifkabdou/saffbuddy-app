@@ -34,7 +34,7 @@ function droppedPolicies(text: string): { name: string; at: number }[] {
 }
 
 // Migrations in the order they're run on the live project (and in run-sql-checks.mjs).
-const MIGRATIONS = ["hardening_2026_11_23.sql", "handover_2026_11_28.sql"];
+const MIGRATIONS = ["hardening_2026_11_23.sql", "handover_2026_11_28.sql", "request_pushes_2026_11_29.sql"];
 
 // What the live database ends up with after every migration: the last definition of each
 // function and policy wins, and a policy dropped (and not re-created after) is null.

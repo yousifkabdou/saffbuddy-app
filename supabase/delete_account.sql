@@ -2,7 +2,7 @@
 
    First leaves the user's request the way Leave does (leave_request_as in joins.sql), so a
    request others joined is handed over to its earliest joiner instead of being deleted for
-   everyone. This ignores the join cutoff: mid-prayer, handing over keeps the congregation (and
+   everyone, and the others get the same "left" / "now yours" pushes as for a leave. This ignores the join cutoff: mid-prayer, handing over keeps the congregation (and
    its tally count) where the cascade would delete it. Then it deletes the caller's own
    auth.users row. Everything else goes with it through the "on delete cascade" foreign keys:
      auth.users -> profiles -> requests (their own request, if nobody joined: already cancelled above)

@@ -11,6 +11,12 @@ insert into results select '2 the clean-up job runs every minute', '* * * * *',
   (select schedule from cron.job where jobname = 'process-push-responses');
 insert into results select '3 the join trigger is on joiners', 'push_on_join',
   (select tgname::text from pg_trigger where tgrelid = 'public.joiners'::regclass and tgname = 'push_on_join');
+insert into results select '3b the new request trigger is on requests', 'push_on_request',
+  (select tgname::text from pg_trigger where tgrelid = 'public.requests'::regclass and tgname = 'push_on_request');
+-- #49: leaving queues the leave/handover pushes (request_pushes_2026_11_29.sql was run after the handover one).
+insert into results select '3c leave_request_as sends the leave and handover pushes', 'true',
+  (select prosrc ~ 'push_on_leave' and prosrc ~ 'push_on_handover' from pg_proc
+   where oid = 'public.leave_request_as(uuid,boolean)'::regprocedure)::text;
 -- Clients may use the net schema (Supabase grants it; see the top of pushes.sql), but the API doesn't
 -- expose it. So they could only reach pg_net through a function they can run in an exposed schema.
 insert into results select '4 NEGATIVE: no function clients can run reaches pg_net or send_push', 'none',
@@ -27,10 +33,12 @@ insert into results select '5 NEGATIVE: no client rights on the push tables', 'f
 insert into results select '6 NEGATIVE: no client can execute the push functions', 'false',
   (select bool_or(has_function_privilege(r, f, 'EXECUTE'))
    from unnest(array['anon', 'authenticated']) r,
-        unnest(array['public.send_push(uuid[],text)', 'public.process_push_responses()', 'public.push_on_join()']) f)::text;
-insert into results select '7 push_on_join is security definer with search_path pinned', 'true',
-  (select prosecdef and proconfig @> array['search_path=""'] from pg_proc
-   where oid = 'public.push_on_join()'::regprocedure)::text;
+        unnest(array['public.send_push(uuid[],text)', 'public.process_push_responses()', 'public.push_on_join()',
+                     'public.push_on_request()', 'public.push_on_leave(uuid,uuid,timestamptz)',
+                     'public.push_on_handover(uuid,uuid)', 'public.request_member_ids(uuid)']) f)::text;
+insert into results select '7 the push triggers are security definer with search_path pinned', 'true',
+  (select bool_and(prosecdef and proconfig @> array['search_path=""']) from pg_proc
+   where oid in ('public.push_on_join()'::regprocedure, 'public.push_on_request()'::regprocedure))::text;
 insert into results select '8 RLS is on for the push tables', 'true',
   (select bool_and(relrowsecurity) from pg_class
    where oid in ('public.push_in_flight'::regclass, 'public.push_receipts'::regclass,

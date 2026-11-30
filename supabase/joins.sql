@@ -164,6 +164,8 @@ for each row execute function public.one_role_on_join();
      joiner                 -> leave: their join row is deleted
    Returns 'handed_over', 'cancelled', 'left', 'too_late' (past the join cutoff, nothing changed),
    or null (not in a request).
+   A leave or handover also queues the "left" / "now yours" pushes (push_on_leave and
+   push_on_handover in pushes.sql; they never fail the leave). A cancel tells nobody: nobody's left.
 
    enforce_cutoff: the app's Leave/Cancel refuse after start + 2 min, like the join cutoff. Account
    deletion passes false: the user is going either way, and handing over keeps the congregation
@@ -188,7 +190,9 @@ as $$
 declare
   mine public.requests%rowtype;
   new_requester uuid;
+  joined_request uuid;
   joined_start timestamptz;
+  joined_time timestamptz;
 begin
   if who is null then
     return null;
@@ -211,6 +215,7 @@ begin
       delete from public.joiners where member = new_requester and request_id = mine.id;
       if found then
         update public.requests set requester = new_requester where id = mine.id;
+        perform public.push_on_handover(mine.id, new_requester); -- supabase/pushes.sql
         return 'handed_over';
       end if;
       -- They left while we waited for their lock: try the next earliest.
@@ -219,7 +224,7 @@ begin
     return 'cancelled';
   end if;
 
-  select r.start_time into joined_start
+  select r.id, r.start_time, j.joined_at into joined_request, joined_start, joined_time
   from public.joiners j join public.requests r on r.id = j.request_id
   where j.member = who
   for update of j;
@@ -230,6 +235,7 @@ begin
     return 'too_late';
   end if;
   delete from public.joiners where member = who;
+  perform public.push_on_leave(joined_request, who, joined_time); -- supabase/pushes.sql
   return 'left';
 end;
 $$;

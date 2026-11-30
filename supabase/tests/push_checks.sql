@@ -56,6 +56,9 @@ from unnest(array['p1','p4','p6','p8','p9','p11']) n;
 create function pg_temp.req(owner text) returns uuid language sql stable as $$
   select id from public.requests where requester = pg_temp.u(owner)
 $$;
+-- Posting those requests queued "new_request" pushes (#49, checked in request_pushes_checks.sql).
+-- This file is about "joined" and Expo's answers, so start with nothing waiting.
+delete from public.push_in_flight;
 
 -- Run a statement as a user; 'ok:<rows>' or 'error:<sqlstate>'.
 create function pg_temp.attempt(who uuid, stmt text) returns text language plpgsql as $$
