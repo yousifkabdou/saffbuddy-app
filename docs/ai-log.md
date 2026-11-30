@@ -42,3 +42,5 @@ Times Claude's code or review was wrong, and how it was caught.
   Caught by the user walking through an example (A requests, B joins/leaves twice, C joins). Changed to a per-joiner cooldown, kept only until the request is deleted, with ADR 0001 and the privacy policy updated to say so.
 - **2026-11-29:** Claude's #48 `pushes.sql` revoked client access to pg_net's `net` schema, but on Supabase those grants come from `supabase_admin`, and the SQL Editor's `postgres` role can't revoke another role's grants, so it silently did nothing. The local test passed because its stand-in database didn't copy who gave the grant.
   Caught by `push_live_checks.sql` check 4 on the live project. Confirmed with the grant list and an API call showing `net` isn't exposed (only `public` and `graphql_public`), so clients still can't call pg_net.
+- **2026-11-29:** Claude's #54 phone-test SQL gave fake user F the first name "F", which the `first_name_valid` check rejects (names must be 2-20 letters).
+  Caught by the database when the user ran the setup step in the SQL Editor; the name was changed to "Fakeuser". The constraint did its job, so no code change.

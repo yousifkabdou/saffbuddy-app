@@ -8,3 +8,5 @@ SaffBuddy stores no location or prayer history: requests are deleted when they e
 - Cancelled requests are never counted.
 
 Note (2026-11-23): live updates (supabase/live_updates.sql) also leave rows in `realtime.messages`: one per ping, holding only the gender channel and a timestamp (no account, room or request). Supabase deletes them after a few days. They can't identify anyone, but they are a per-gender record of when requests changed, so the privacy policy lists them.
+
+Note (2026-11-29): to stop join/leave loops flooding a requester with "joined" pushes, the server remembers who joined a request and when their last "joined" push went out, even after they leave, until the request itself is deleted (expiry, cancel or account deletion). Clients can never read it, and it never outlives the request, so no history is kept past the request's end.
