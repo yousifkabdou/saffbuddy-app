@@ -9,10 +9,12 @@ import { Room } from "@/data/room";
 import { openDirections } from "@/lib/directions";
 import { formatTime, freeAgainAt, isExpired, isInProgress, START_OFFSETS } from "@/lib/requestTime";
 import { otherPerson } from "@/lib/wording";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useBottomTabBarHeight } from "expo-router/js-tabs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { syncPushToken } from "@/lib/pushTokens";
+import type { MapParams } from "@/lib/pushRouting";
+import { replanPrayerReminders } from "@/lib/reminderScheduler";
 import { ActivityIndicator, AppState, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "@/components/AppText";
 import MapView, { MapMarker, Marker } from "react-native-maps";
@@ -96,6 +98,9 @@ export default function Index() {
       // Notifications next, only after the location prompt is answered, so two iOS prompts never
       // stack. Asks only the first time; otherwise it keeps this phone's push token up to date.
       await syncPushToken();
+      // Then roll the prayer reminders forward. After the prompt, so a first-time user who just
+      // said yes gets them now rather than on their next open.
+      await replanPrayerReminders();
     };
     check();
     const appState = AppState.addEventListener("change", (state) => {
@@ -172,6 +177,16 @@ export default function Index() {
     );
     setOpenRoomId(null); // handled: clear it so it doesn't reopen next time the map renders
   }, [openRoomId, rooms, setOpenRoomId]);
+
+  // Opened by tapping a start reminder (room=<id>, src/lib/pushRouting.ts): hand the room to the
+  // effect above, which waits for the rooms to load. The param is cleared after, so it acts only
+  // once per tap and doesn't reopen the panel when the user comes back to the map later.
+  const { room: roomParam } = useLocalSearchParams<MapParams>();
+  useEffect(() => {
+    if (!roomParam) return;
+    setOpenRoomId(roomParam);
+    router.setParams({ room: undefined });
+  }, [roomParam, setOpenRoomId, router]);
 
   return (
 
