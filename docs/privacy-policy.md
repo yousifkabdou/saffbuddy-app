@@ -33,7 +33,7 @@ If you've chosen in your iPhone's settings to share analytics with app developer
 
 On your phone, the app keeps your sign-in so you stay logged in, and its push token so it can remove it from our server when you sign out. Both are removed when you sign out or delete your account.
 
-**Notifications.** Notifications we send say only what kind of thing happened (for example, "A Saffbuddy joined your request"), never which room, what time, or whether you're a brother or a sister. They pass through Expo's push service and Apple Push Notification service, which see the notification's text and your phone's push token. You can turn notifications off at any time in your iPhone's settings.
+**Notifications.** Notifications we send say only what kind of thing happened (for example, "A SaffBuddy joined!"), never which room, what time, or whether you're a brother or a sister. They pass through Expo's push service and Apple Push Notification service, which see the notification's text and your phone's push token. You can turn notifications off at any time in your iPhone's settings.
 
 ## What we don't collect
 

@@ -56,6 +56,9 @@ from unnest(array['p1','p4','p6','p8','p9','p11']) n;
 create function pg_temp.req(owner text) returns uuid language sql stable as $$
   select id from public.requests where requester = pg_temp.u(owner)
 $$;
+-- Posting those requests queued "new_request" pushes (#49, checked in request_pushes_checks.sql).
+-- This file is about "joined" and Expo's answers, so start with nothing waiting.
+delete from public.push_in_flight;
 
 -- Run a statement as a user; 'ok:<rows>' or 'error:<sqlstate>'.
 create function pg_temp.attempt(who uuid, stmt text) returns text language plpgsql as $$
@@ -108,7 +111,7 @@ select pg_temp.check('3 sent to both of p1''s phones and nobody else',
 select pg_temp.check('4 NEGATIVE: the joiner, the bystander and the other gender got nothing', '0',
   (select count(*) from pg_temp.messages() m
    where m ->> 'to' in ('ExponentPushToken[p2a]', 'ExponentPushToken[p3a]', 'ExponentPushToken[w1a]'))::text);
-select pg_temp.check('5 the copy', 'A Saffbuddy joined your request|May Allah accept your prayer and multiply the reward!',
+select pg_temp.check('5 the copy', 'A SaffBuddy joined!|May Allah accept your prayer and multiply the reward!',
   (select string_agg(distinct (m ->> 'title') || '|' || (m ->> 'body'), ';') from pg_temp.messages() m));
 select pg_temp.check('6 each message has only to, title, body, sound and data', 'body,data,sound,title,to',
   (select string_agg(distinct k, ',' order by k) from pg_temp.messages() m, jsonb_object_keys(m) k));

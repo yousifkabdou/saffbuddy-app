@@ -1,6 +1,8 @@
 /* Server pushes (#48). The database decides who gets a push; pg_net hands it to Expo's push
-   service, which passes it on to Apple (APNs). First kind: "joined", to the requester when someone
-   joins their request. Later kinds (#49) reuse send_push().
+   service, which passes it on to Apple (APNs). Kinds: "joined" (#48), and "new_request", "left" and
+   "now_yours" (#49), the last two with an "_alone" variant. All go through send_push().
+   Who gets each one is in push_on_join, push_on_request, push_on_leave and push_on_handover below;
+   leaves and handovers are sent from leave_request_as() in joins.sql, the one way out of a request.
 
    Why pg_net and not an Edge Function: everything stays in SQL, so who gets what is tested by
    npm test (supabase/tests/push_checks.sql, with pg_net stubbed), and there's no extra service
@@ -28,7 +30,7 @@
    functions, and no use of pg_net. Only the trigger (as its owner) and the cron job send.
 
    Live project: run this whole file once in the SQL Editor, then supabase/tests/push_live_checks.sql.
-   Safe to run again. */
+   Safe to run again. For #49, run it again, then request_pushes_2026_11_29.sql. */
 
 -- pg_net: HTTP requests from SQL. The check is so npm test's stand-in (supabase/tests/local) is used
 -- as is; on the live project this creates the extension if the dashboard hasn't already.
@@ -106,8 +108,23 @@ begin
   -- A new kind also needs adding to src/lib/pushRouting.ts if tapping it should open the user's request.
   case kind
     when 'joined' then
-      msg_title := 'A Saffbuddy joined your request';
+      msg_title := 'A SaffBuddy joined!';
       msg_body := 'May Allah accept your prayer and multiply the reward!';
+    when 'new_request' then
+      msg_title := 'SaffBuddy request!';
+      msg_body := 'Open SaffBuddy to see where and when. Multiply your reward and join!';
+    when 'left' then
+      msg_title := 'Someone left your request';
+      msg_body := 'Stay with your SaffBuddies to multiply your reward!';
+    when 'left_alone' then
+      msg_title := 'Everyone else left your request';
+      msg_body := 'InshaAllah others join.';
+    when 'now_yours' then
+      msg_title := 'This request is now yours';
+      msg_body := 'The original requester left. Stay with your SaffBuddies to multiply your reward!';
+    when 'now_yours_alone' then
+      msg_title := 'This request is now yours';
+      msg_body := 'The original requester left. InshaAllah others join.';
     else
       raise exception 'unknown push kind' using errcode = '22023';
   end case;
@@ -201,6 +218,146 @@ drop trigger if exists push_on_join on public.joiners;
 create trigger push_on_join
 after insert on public.joiners
 for each row execute function public.push_on_join();
+
+
+/* "New request" (#49): to every user of the request's gender, except the poster and anyone already
+   holding or joined to a request (they can't join another). Users of the other gender never get
+   it, so the push can't hint at the other gender's requests.
+
+   security definer: the poster can't read other users' profiles or tokens; the owner can. It only
+   ever sends the fixed "new_request" push for the row just inserted.
+   Errors are caught like push_on_join: posting never fails because of a push. */
+create or replace function public.push_on_request()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  begin
+    perform public.send_push(array(
+      select p.id
+      from public.profiles p
+      where p.gender = new.gender
+        and p.id <> new.requester -- also excluded by the next line (their request exists now); kept to be explicit
+        and not exists (select 1 from public.requests r where r.requester = p.id)
+        and not exists (select 1 from public.joiners j where j.member = p.id)
+    ), 'new_request');
+  exception when others then
+    raise warning 'new request push not sent (%)', sqlstate;
+  end;
+  return null; -- after trigger: the return value is ignored
+end;
+$$;
+
+revoke execute on function public.push_on_request() from public, anon, authenticated;
+
+drop trigger if exists push_on_request on public.requests;
+create trigger push_on_request
+after insert on public.requests
+for each row execute function public.push_on_request();
+
+
+/* Everyone in a request: its requester and its joiners, of the request's gender only (the join
+   policy already makes any other impossible; this keeps it true regardless). */
+create or replace function public.request_member_ids(req uuid)
+returns uuid[]
+language sql
+stable
+set search_path = ''
+as $$
+  select array(
+    select p.id
+    from public.requests r
+    join public.profiles p on p.gender = r.gender
+    where r.id = req
+      and (p.id = r.requester or exists (select 1 from public.joiners j where j.request_id = r.id and j.member = p.id))
+  )
+$$;
+
+revoke execute on function public.request_member_ids(uuid) from public, anon, authenticated;
+
+
+/* "Someone left" (#49): after a joiner leaves (leave_request_as in joins.sql, which is also how
+   account deletion leaves), to everyone still in the request. If only one person is left, they
+   get "Everyone else left" instead. Expiry and cascade deletes don't go through leave_request_as,
+   so they send nothing.
+
+   A leave is announced only if the join before it was (a join is unannounced when the cooldown
+   muted it, or, rarely, when its push failed). Otherwise a join/leave loop would get past the
+   join cooldown (#54): the joins would be muted but every leave would still push.
+   Known gap: if a muted rejoiner is the last to leave, the one person left isn't told "Everyone
+   else left" (they see it when they open the app). The cooldown
+   row says when this joiner's last "joined" push for this request went out; push_on_join sets it
+   in the join's own transaction, where now() is the same as joiners.joined_at. So
+   last_pushed_at >= joined_at means "their latest join was announced". Nothing new is stored.
+
+   Not security definer: only leave_request_as (running as the owner) calls it, and clients can't
+   execute it. Errors are caught: leaving never fails because of a push. */
+create or replace function public.push_on_leave(req uuid, leaver uuid, leaver_joined_at timestamptz)
+returns void
+language plpgsql
+set search_path = ''
+as $$
+declare
+  members uuid[];
+begin
+  begin
+    if not exists (
+      select 1 from public.join_push_cooldowns c
+      where c.request_id = req and c.member = leaver and c.last_pushed_at >= leaver_joined_at
+    ) then
+      return;
+    end if;
+    members := public.request_member_ids(req);
+    if cardinality(members) = 1 then
+      perform public.send_push(members, 'left_alone');
+    elsif cardinality(members) > 1 then
+      perform public.send_push(members, 'left');
+    end if;
+  exception when others then
+    raise warning 'left push not sent (%)', sqlstate;
+  end;
+end;
+$$;
+
+revoke execute on function public.push_on_leave(uuid, uuid, timestamptz) from public, anon, authenticated;
+
+
+/* Handover (#49): the requester left a request with joiners and new_requester now holds it
+   (leave_request_as in joins.sql). The new requester gets "This request is now yours" (the alone
+   variant if nobody else is left); every other joiner gets "Someone left", the same push as for
+   a joiner leaving, since joiners can't see who the requester was.
+   "now yours" ignores the notification switches when they arrive (#51): nobody should miss
+   becoming responsible for a request. Same rules as push_on_leave otherwise. */
+create or replace function public.push_on_handover(req uuid, new_requester uuid)
+returns void
+language plpgsql
+set search_path = ''
+as $$
+declare
+  members uuid[];
+  others uuid[];
+begin
+  begin
+    members := public.request_member_ids(req);
+    if not new_requester = any (members) then
+      return; -- the new requester isn't of the request's gender: send nothing
+    end if;
+    others := array_remove(members, new_requester);
+    if cardinality(others) = 0 then
+      perform public.send_push(array[new_requester], 'now_yours_alone');
+    else
+      perform public.send_push(array[new_requester], 'now_yours');
+      perform public.send_push(others, 'left');
+    end if;
+  exception when others then
+    raise warning 'handover push not sent (%)', sqlstate;
+  end;
+end;
+$$;
+
+revoke execute on function public.push_on_handover(uuid, uuid) from public, anon, authenticated;
 
 
 /* Reads Expo's answers and removes dead phones (see the top of this file). Run by pg_cron every

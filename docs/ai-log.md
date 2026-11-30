@@ -44,3 +44,7 @@ Times Claude's code or review was wrong, and how it was caught.
   Caught by `push_live_checks.sql` check 4 on the live project. Confirmed with the grant list and an API call showing `net` isn't exposed (only `public` and `graphql_public`), so clients still can't call pg_net.
 - **2026-11-29:** Claude's #54 phone-test SQL gave fake user F the first name "F", which the `first_name_valid` check rejects (names must be 2-20 letters).
   Caught by the database when the user ran the setup step in the SQL Editor; the name was changed to "Fakeuser". The constraint did its job, so no code change.
+- **2026-11-29:** Claude's #49 leave mute (a leave is announced only if its join was) means that if a muted rejoiner is the last to leave, the one person left never gets "Everyone else left". Its comment also said the mute applied only to cooldown-muted joins, when a failed join push mutes the leave too.
+  Caught by the /code-review spec sub-agent. Comment corrected and the gap documented in pushes.sql; whether to close it was left to the user, since "never mute the last leave" would reopen join/leave spam on a lone requester.
+- **2026-11-29:** Claude's first #49 SQL checks never tested that leave and handover pushes skip a member of the other gender, so dropping the gender filter in the member lookup would have passed.
+  Caught by Claude's mutation run (10 deliberate bugs, one missed). Fixed with checks 55-60, which put a Woman in a Men's request as admin.

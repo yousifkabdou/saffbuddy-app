@@ -6,6 +6,17 @@ describe("where tapping a notification goes", () => {
     expect(pushDestination({ kind: "joined" })).toEqual({ pathname: "/requests", params: { show: "mine" } });
   });
 
+  it.each(["left", "left_alone", "now_yours", "now_yours_alone"])(
+    "'%s' opens the Requests tab at the user's own request",
+    (kind) => {
+      expect(pushDestination({ kind })).toEqual({ pathname: "/requests", params: { show: "mine" } });
+    },
+  );
+
+  it("'new_request' opens the Requests tab without jumping to a request (the user isn't in one)", () => {
+    expect(pushDestination({ kind: "new_request" })).toEqual({ pathname: "/requests", params: {} });
+  });
+
   it("a server push kind this version doesn't know still opens the Requests tab (ADR 0003)", () => {
     expect(pushDestination({ kind: "something_new" })).toEqual({ pathname: "/requests", params: {} });
   });
