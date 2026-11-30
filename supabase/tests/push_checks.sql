@@ -14,7 +14,8 @@
      p8 = requester with 150 phones (inserted as admin, past the cap) to check batching
      p9 = requester who signs out before Expo answers, p10 = joins p9
      p11 = a Man inserted as the requester of a Women's request (impossible through the app's
-           policies), p12 = Women, joins it as admin: the gender filter must still hold. */
+           policies), p12 = Women, joins it as admin: the gender filter must still hold.
+     p13 = joins p6 while p7 is in cooldown (#54: someone else's cooldown never mutes them) */
 begin;
 
 create function pg_temp.u(name text) returns uuid language sql immutable as $$
@@ -24,10 +25,10 @@ $$;
 
 insert into auth.users (id, email)
 select pg_temp.u(n), n || '@osu.edu'
-from unnest(array['p1','p2','p3','p4','p5','p6','p7','p8','p9','p10','p11','w1']) n;
+from unnest(array['p1','p2','p3','p4','p5','p6','p7','p8','p9','p10','p11','p13','w1']) n;
 insert into public.profiles (id, first_name, gender)
 select pg_temp.u(n), 'Test', case when n like 'w%' then 'Women' else 'Men' end
-from unnest(array['p1','p2','p3','p4','p5','p6','p7','p8','p9','p10','p11','w1']) n;
+from unnest(array['p1','p2','p3','p4','p5','p6','p7','p8','p9','p10','p11','p13','w1']) n;
 -- p12 is a Women's account; named p12 only so it sorts with the other joiners.
 insert into auth.users (id, email) values (pg_temp.u('p12'), 'p12@osu.edu');
 insert into public.profiles (id, first_name, gender) values (pg_temp.u('p12'), 'Test', 'Women');
@@ -252,7 +253,7 @@ drop function public.bad_example();
 select pg_temp.check('41 NEGATIVE: no client rights on the push tables', 'false',
   (select bool_or(has_table_privilege(r, t, p))
    from unnest(array['anon', 'authenticated']) r,
-        unnest(array['public.push_in_flight', 'public.push_receipts']) t,
+        unnest(array['public.push_in_flight', 'public.push_receipts', 'public.join_push_cooldowns']) t,
         unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE']) p)::text);
 select pg_temp.check('42 NEGATIVE: no client can execute the push functions', 'false',
   (select bool_or(has_function_privilege(r, f, 'EXECUTE'))
@@ -261,6 +262,74 @@ select pg_temp.check('42 NEGATIVE: no client can execute the push functions', 'f
 select pg_temp.check('43 push_on_join is security definer with search_path pinned', 'true',
   (select prosecdef and proconfig @> array['search_path=""'] from pg_proc
    where oid = 'public.push_on_join()'::regprocedure)::text);
+
+-- ---------- 9. Join cooldown (#54): one "joined" push per joiner per request per minute ----------
+-- Everything here runs in one transaction, where now() doesn't move, so "a minute later" is done
+-- by moving last_pushed_at back. Leaving is a delete as admin (the app goes through leave_request()).
+create function pg_temp.cooldowns(who text) returns text language sql stable as $$
+  select count(*)::text from public.join_push_cooldowns where member = pg_temp.u(who)
+$$;
+create function pg_temp.leave_as_admin(who text) returns void language sql as $$
+  delete from public.joiners where member = pg_temp.u(who)
+$$;
+create function pg_temp.pushes_to_p6() returns text language sql stable as $$
+  select count(*)::text from pg_temp.messages() m where m ->> 'to' = 'ExponentPushToken[p6a]'
+$$;
+
+select pg_temp.check('44 a join whose push failed (check 14) starts no cooldown', '0', pg_temp.cooldowns('p7'));
+
+select pg_temp.leave_as_admin('p7');
+select pg_temp.reset_mark();
+select pg_temp.check('45 p7 rejoins p6', 'ok:1', pg_temp.join_as('p7', 'p6'));
+select pg_temp.check('46 the requester gets the push', '1', pg_temp.pushes_to_p6());
+select pg_temp.check('47 and p7''s cooldown starts', '1', pg_temp.cooldowns('p7'));
+
+-- Leaves and rejoins 59 seconds after that push: muted.
+update public.join_push_cooldowns set last_pushed_at = now() - interval '59 seconds' where member = pg_temp.u('p7');
+select pg_temp.leave_as_admin('p7');
+select pg_temp.reset_mark();
+select pg_temp.check('48 p7 rejoins within the minute: the join still works', 'ok:1', pg_temp.join_as('p7', 'p6'));
+select pg_temp.check('49 NEGATIVE: but nothing is sent', '0', (select count(*) from pg_temp.sent())::text);
+select pg_temp.check('50 a muted join doesn''t restart the minute', 'true',
+  (select last_pushed_at = now() - interval '59 seconds' from public.join_push_cooldowns where member = pg_temp.u('p7'))::text);
+
+-- A different joiner, while p7 is still in cooldown.
+select pg_temp.reset_mark();
+select pg_temp.check('51 p13 joins p6 while p7 is muted', 'ok:1', pg_temp.join_as('p13', 'p6'));
+select pg_temp.check('52 someone else''s cooldown never mutes p13', '1', pg_temp.pushes_to_p6());
+
+-- A full minute after p7's last push: sends again.
+update public.join_push_cooldowns set last_pushed_at = now() - interval '1 minute' where member = pg_temp.u('p7');
+select pg_temp.leave_as_admin('p7');
+select pg_temp.reset_mark();
+select pg_temp.check('53 p7 rejoins a minute later', 'ok:1', pg_temp.join_as('p7', 'p6'));
+select pg_temp.check('54 the push is sent again', '1', pg_temp.pushes_to_p6());
+select pg_temp.check('55 and the minute restarts', 'true',
+  (select last_pushed_at = now() from public.join_push_cooldowns where member = pg_temp.u('p7'))::text);
+
+-- Clients can't touch the cooldown table (also in check 41).
+select pg_temp.check('56 NEGATIVE: a user can''t read cooldowns', 'error:42501',
+  pg_temp.attempt(pg_temp.u('p7'), 'select * from public.join_push_cooldowns'));
+select pg_temp.check('57 NEGATIVE: anon can''t read cooldowns', 'error:42501',
+  pg_temp.attempt(null, 'select * from public.join_push_cooldowns'));
+select pg_temp.check('58 NEGATIVE: a user can''t clear their cooldown', 'error:42501',
+  pg_temp.attempt(pg_temp.u('p7'), 'delete from public.join_push_cooldowns'));
+select pg_temp.check('59 NEGATIVE: a user can''t plant a cooldown for someone else', 'error:42501',
+  pg_temp.attempt(pg_temp.u('p7'), format('insert into public.join_push_cooldowns (request_id, member) values (%L, %L)',
+    pg_temp.req('p1'), pg_temp.u('p2'))));
+
+-- Nothing outlives the request or the joiner's account.
+delete from auth.users where id = pg_temp.u('p13'); -- p13 deletes their account
+select pg_temp.check('60 the joiner''s account deletion removes their cooldown', '0', pg_temp.cooldowns('p13'));
+select pg_temp.check('61 NEGATIVE: and leaves p7''s alone', '1', pg_temp.cooldowns('p7'));
+update public.requests set start_time = now() - interval '11 minutes' where id = pg_temp.req('p6');
+select public.expire_requests();
+select pg_temp.check('62 the request expiring removes its cooldowns', '0',
+  (select count(*) from public.join_push_cooldowns where member in (pg_temp.u('p7'), pg_temp.u('p13')))::text);
+-- Cancel, or the requester deleting their account, also deletes the request row: same cascade.
+select pg_temp.check('63 p2 has a cooldown from joining p1 (check 1)', '1', pg_temp.cooldowns('p2'));
+delete from public.requests where id = pg_temp.req('p1');
+select pg_temp.check('64 a cancelled request takes its cooldowns with it', '0', pg_temp.cooldowns('p2'));
 
 select test, expected, actual, case when expected = actual then 'pass' else 'FAIL' end as result
 from results;
