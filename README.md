@@ -9,7 +9,15 @@ SaffBuddy is an iOS app that helps Ohio State students pray in congregation. Pic
 **Status:** TestFlight beta on iOS · external testing next, then the App Store
 **Website:** [saffbuddy.app](https://saffbuddy.app)
 
-<!-- Add 2–3 screenshots here: map, room panel, requests tab -->
+<p align="center">
+  <img src="docs/screenshots/map.png" width="200" alt="Campus map with prayer room markers and a countdown to the next prayer" />
+  &nbsp;
+  <img src="docs/screenshots/room-panel.png" width="200" alt="Room panel for 18th Ave Library with directions and Request buttons" />
+  &nbsp;
+  <img src="docs/screenshots/requests.png" width="200" alt="Requests tab listing each prayer room and its requests" />
+  &nbsp;
+  <img src="docs/screenshots/prayer-times.png" width="200" alt="Today's campus prayer times" />
+</p>
 
 ---
 
