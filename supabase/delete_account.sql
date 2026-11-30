@@ -8,6 +8,7 @@
      auth.users -> profiles -> requests (their own request, if nobody joined: already cancelled above)
                             -> joiners (their own join: already removed above)
                             -> push_tokens (every phone they registered, push_tokens.sql)
+                            -> notification_settings (their switches, notification_settings.sql)
    congregation_tally has no link to users, so the anonymous counts are untouched (docs/adr/0001).
 
    Why security definer: users have no rights on auth.users, so the function runs with its

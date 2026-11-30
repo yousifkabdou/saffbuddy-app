@@ -17,11 +17,13 @@ const read = (file) => readFileSync(join(dir, file), "utf8");
 // Order matters: each file uses tables or functions from the ones before it.
 const SCHEMA_ORDER = [
   "profile.sql", "rooms.sql", "requests.sql", "joins.sql", "tally.sql",
-  "expiry.sql", "live_updates.sql", "delete_account.sql", "verify_osu_email.sql", "push_tokens.sql", "pushes.sql",
+  "expiry.sql", "live_updates.sql", "delete_account.sql", "verify_osu_email.sql", "push_tokens.sql", "notification_settings.sql", "pushes.sql",
 ];
-// pushes.sql is a schema file, not a migration; it's re-run here only to prove it's safe to run again.
-const MIGRATIONS = ["hardening_2026_11_23.sql", "handover_2026_11_28.sql", "request_pushes_2026_11_29.sql", "pushes.sql"];
-const CHECKS = ["security_checks.sql", "expiry_checks.sql", "delete_account_checks.sql", "live_updates_checks.sql", "overnight_checks.sql", "handover_checks.sql", "push_tokens_checks.sql", "push_checks.sql", "request_pushes_checks.sql"];
+// notification_settings.sql and pushes.sql are schema files, not migrations; they're re-run here
+// only to prove they're safe to run again (the live project runs both again for #51).
+const MIGRATIONS = ["hardening_2026_11_23.sql", "handover_2026_11_28.sql", "request_pushes_2026_11_29.sql",
+  "notification_settings.sql", "pushes.sql"];
+const CHECKS = ["security_checks.sql", "expiry_checks.sql", "delete_account_checks.sql", "live_updates_checks.sql", "overnight_checks.sql", "handover_checks.sql", "push_tokens_checks.sql", "push_checks.sql", "request_pushes_checks.sql", "notification_settings_checks.sql", "notification_switch_pushes_checks.sql"];
 
 async function run(db, label, file) {
   try {
