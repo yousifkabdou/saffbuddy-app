@@ -3,17 +3,21 @@ import MarkerPin from "@/components/MarkerPin";
 import { PRIVACY_NOTE, WELCOME_STEPS } from "@/lib/welcome";
 import { colors } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-// Shown once, right after a new user saves their profile (setup goes here only when it just
-// created the profile; see src/lib/setupOutcome.ts). Nothing is saved to remember it was seen:
-// no screen links here, so it only comes back if someone opens the /welcome link directly.
-// That's harmless: it's static text, and "Get started" goes through the tabs layout's
-// sign-in and profile checks like any other entry.
+// Shown right after a new user saves their profile (setup goes here only when it just
+// created the profile; see src/lib/setupOutcome.ts), and again whenever they open
+// "How SaffBuddy works" in the side menu (which adds ?from=menu). Nothing is saved to remember
+// it was seen. Opening the /welcome link directly is harmless: it's static text, and
+// "Get started" goes through the tabs layout's sign-in and profile checks like any other entry.
 export default function Welcome() {
   const insets = useSafeAreaInsets();
+  // From the menu, the map is still underneath in the stack, so "Done" just goes back to it.
+  // After setup there's nothing worth going back to, so "Get started" replaces this screen.
+  const { from } = useLocalSearchParams<{ from?: string }>();
+  const fromMenu = from === "menu";
 
   return (
     <View style={styles.container}>
@@ -47,9 +51,10 @@ export default function Welcome() {
 
       {/* Outside the ScrollView so it's always on screen, even on small phones. */}
       <View style={[styles.footer, { paddingBottom: insets.bottom + 16 }]}>
-        {/* replace, not push: Back shouldn't return here (or to setup) from the map. */}
-        <Pressable style={styles.button} onPress={() => router.replace("/")} accessibilityRole="button">
-          <Text style={styles.buttonText}>Get started</Text>
+        {/* New user: replace, not push, so Back doesn't return here (or to setup) from the map. */}
+        <Pressable style={styles.button} onPress={() => (fromMenu ? router.back() : router.replace("/"))}
+          accessibilityRole="button">
+          <Text style={styles.buttonText}>{fromMenu ? "Done" : "Get started"}</Text>
         </Pressable>
       </View>
     </View>
