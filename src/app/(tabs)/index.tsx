@@ -8,6 +8,7 @@ import { PrayerRequest } from "@/data/request";
 import { Room } from "@/data/room";
 import { openDirections } from "@/lib/directions";
 import { formatTime, freeAgainAt, isExpired, isInProgress, START_OFFSETS } from "@/lib/requestTime";
+import { joinableInRoom } from "@/lib/membership";
 import { otherPerson } from "@/lib/wording";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useBottomTabBarHeight } from "expo-router/js-tabs";
@@ -52,6 +53,7 @@ export default function Index() {
     myRequestRoom, myJoinedRoom, activeRequestRow, activeJoinedRow, finishingRow,
     postRequest, leaveAction, leaveRequest, loadRequests, loadJoins, busy, loaded,
     openRoomId, setOpenRoomId, setFocusRoomId, showToast, explainAlreadyInRequest,
+    handleJoin, counts, myRequestId, myJoinedId,
   } = useSharedRequests();
   const router = useRouter();
   const [panelMode, setPanelMode] = useState<"buttons" | "picker" | "leave">("buttons");
@@ -145,6 +147,11 @@ export default function Index() {
   // Checked against the clock (not just the list) so the link disappears once the last one expires.
   const roomHasRequests = selectedRoom !== null &&
     requests.some((r) => r.room_id === selectedRoom.id && !isExpired(r.start_time, now));
+
+  // Someone else's request here that can still be joined: the panel offers Join on it, with
+  // "Start another request" underneath for a different time.
+  const joinableHere = selectedRoom === null ? undefined
+    : joinableInRoom(requests, selectedRoom.id, now, [myRequestId, myJoinedId]);
 
   // Open a room's panel with the picker and confirm closed, so they don't carry over from the last room.
   const openPanel = (room: Room) => {
@@ -384,6 +391,16 @@ export default function Index() {
               You can request again from {formatTime(freeAgainAt(hereFinishingRow.start_time))}
             </Text>
           </Pressable>
+          : joinableHere && loaded && !busy ?
+          // handleJoin explains instead if the user is already in a request elsewhere.
+          // counts holds joiners only, so + 1 for the requester (as in the Requests tab).
+          <Pressable style={styles.requestButton} onPress={() => handleJoin(joinableHere.id)}
+            accessibilityRole="button">
+            <Text style={styles.cancelTitle} numberOfLines={1}>Join</Text>
+            <Text style={styles.cancelDetail} numberOfLines={1}>
+              {formatTime(joinableHere.start_time)} · {(counts[joinableHere.id] ?? 0) + 1} going
+            </Text>
+          </Pressable>
           :
           // Not offered until the first load is in (the user may already have a request that hasn't
           // arrived yet), nor while an action is on its way (a post shows the spinner here).
@@ -394,6 +411,12 @@ export default function Index() {
               : <Text style={styles.requestText}>Request</Text>}
           </Pressable>}
         </View>}
+        {/* Only alongside the Join button above: a different start time is a separate group. */}
+        {mode === "buttons" && joinableHere && loaded && !busy && !hereRequestRow && !hereJoinedRow && !hereFinishingRow &&
+        <Pressable style={styles.startAnother} onPress={() => { if (!explainAlreadyInRequest("request")) setPanelMode("picker"); }}
+          accessibilityRole="button">
+          <Text style={styles.requestsLink}>Start another request</Text>
+        </Pressable>}
       </View>}
     </View>
   );
@@ -478,6 +501,11 @@ const styles = StyleSheet.create({
   },
   description: {
     color: colors.grey,
+  },
+  startAnother: {
+    alignSelf: "center",
+    paddingVertical: 4,     // a bigger tap target than the text alone
+    marginBottom: 8,
   },
   requestsLink: {
     color: colors.scarlet,
