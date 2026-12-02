@@ -56,3 +56,5 @@ Times Claude's code or review was wrong, and how it was caught.
   Caught by the user questioning why a build was needed. Corrected before any build was made.
 - **2026-11-30:** Claude's handover migration (#46) took direct deletes away, but left hardening_2026_11_23.sql granting them, with only a comment warning not to re-run it; a re-run would also have let joiners set their own join time. Claude's leave flow also showed a handover as a plain cancel when someone joined just before the requester tapped Cancel, and pushes.sql cited an ADR 0001 note that was never written.
   Caught by a /code-review of the whole #45 spec. Fixed by matching the old migration's grants to the schema (with a test that every migration's grants appear in the schema files), a "handed over to them" message, and the missing ADR note.
+- **2026-12-01:** Claude's "How SaffBuddy works" menu item (#66) made the welcome screen's Done call router.back() whenever ?from=menu was set, so opening that link cold (nothing underneath in the stack) left Done doing nothing.
+  Caught by the overnight bug-sweep reviewer for auth. Fixed by going back only when canGoBack(), and to the map otherwise.
