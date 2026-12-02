@@ -1,5 +1,5 @@
 import { PrayerRequest } from "@/data/request";
-import { isExpired } from "@/lib/requestTime";
+import { isExpired, isInProgress } from "@/lib/requestTime";
 
 // What the user is "in" right now, worked out from the loaded data and the clock.
 // Every screen picks its buttons from this, so it's a pure function with tests
@@ -39,4 +39,16 @@ export function membership({ requests, myRequestId, myJoinedId, doneId, now }: {
 // real at the moment of the tap, so a join that lands just before still gets handed over.
 export function leaveKind(isRequester: boolean, joiners: number): "cancel" | "leave" {
   return isRequester && joiners === 0 ? "cancel" : "leave";
+}
+
+// The request the map should offer to Join in a room, instead of posting a second one there.
+// Two requests in one room split one group of people into two (and the tally counts two
+// congregations of 2 instead of one of 4), so joining is the default. Only requests that can
+// still be joined count (before the join cutoff, which also rules out expired ones), never the
+// user's own. If there are several, the one starting soonest: it's the group gathering first.
+export function joinableInRoom(requests: PrayerRequest[], roomId: string, now: number,
+  myIds: (string | null)[]): PrayerRequest | undefined {
+  return requests
+    .filter((r) => r.room_id === roomId && !myIds.includes(r.id) && !isInProgress(r.start_time, now))
+    .sort((a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime())[0];
 }

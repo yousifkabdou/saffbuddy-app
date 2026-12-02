@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
 import { PrayerRequest } from "@/data/request";
-import { leaveKind, membership } from "@/lib/membership";
+import { joinableInRoom, leaveKind, membership } from "@/lib/membership";
 
 const MINUTE = 60 * 1000;
 const now = Date.UTC(2026, 10, 23, 18, 0); // fixed instant, so the tests don't depend on the real clock
@@ -68,5 +68,42 @@ describe("leaveKind", () => {
   it("a joiner always leaves, whatever the count", () => {
     expect(leaveKind(false, 0)).toBe("leave");
     expect(leaveKind(false, 2)).toBe("leave");
+  });
+});
+
+describe("joinableInRoom", () => {
+  const at = (id: string, room: string, minutes: number): PrayerRequest => ({ id, room_id: room, start_time: startingIn(minutes) });
+
+  it("offers someone else's request in the room", () => {
+    const r = at("a", "r1", 10);
+    expect(joinableInRoom([r], "r1", now, [null, null])).toBe(r);
+  });
+
+  it("offers nothing when the room has no requests (the panel shows Request)", () => {
+    expect(joinableInRoom([at("a", "r2", 10)], "r1", now, [null, null])).toBeUndefined();
+    expect(joinableInRoom([], "r1", now, [null, null])).toBeUndefined();
+  });
+
+  it("never offers the user's own request or the one they joined", () => {
+    expect(joinableInRoom([at("mine", "r1", 10)], "r1", now, ["mine", null])).toBeUndefined();
+    expect(joinableInRoom([at("joined", "r1", 10)], "r1", now, [null, "joined"])).toBeUndefined();
+  });
+
+  it("still offers one that started under 2 minutes ago, but not past the join cutoff", () => {
+    const justStarted = at("a", "r1", -1);
+    expect(joinableInRoom([justStarted], "r1", now, [null, null])).toBe(justStarted);
+    expect(joinableInRoom([at("b", "r1", -2)], "r1", now, [null, null])).toBeUndefined();
+  });
+
+  it("picks the soonest when the room already has several", () => {
+    const later = at("later", "r1", 30);
+    const sooner = at("sooner", "r1", 5);
+    expect(joinableInRoom([later, sooner], "r1", now, [null, null])).toBe(sooner);
+  });
+
+  it("skips a closed one and offers the next that can still be joined", () => {
+    const started = at("started", "r1", -5);
+    const next = at("next", "r1", 15);
+    expect(joinableInRoom([started, next], "r1", now, [null, null])).toBe(next);
   });
 });
