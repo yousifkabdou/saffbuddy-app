@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const MENU_WIDTH = Math.min(300, Dimensions.get("window").width * 0.8);
 
-// Menu button (top left, on every tab) + the side menu it opens: Profile and Notifications at the top, Sign Out at the bottom.
+// Menu button (top left, on every tab) + the side menu it opens: Profile, Notifications and How SaffBuddy works at the top, Sign Out at the bottom.
 // Rendered once in the tabs layout, above the screens.
 export default function SideMenu() {
   const insets = useSafeAreaInsets();
@@ -77,6 +77,12 @@ export default function SideMenu() {
     router.push("/notifications");
   };
 
+  // Lets people who rushed past the welcome screen after setup read it again.
+  const goToWelcome = () => {
+    setOpen(false);
+    router.push("/welcome?from=menu");
+  };
+
   return (
     <>
       <GlassView style={[styles.menuButton, { top: insets.top + 12 }]} glassEffectStyle="regular" isInteractive>
@@ -114,6 +120,11 @@ export default function SideMenu() {
           <Pressable style={styles.item} onPress={goToNotifications} accessibilityRole="button">
             <Ionicons name="notifications-outline" size={24} color={colors.ink} />
             <Text style={styles.itemText}>Notifications</Text>
+          </Pressable>
+
+          <Pressable style={styles.item} onPress={goToWelcome} accessibilityRole="button">
+            <Ionicons name="help-circle-outline" size={24} color={colors.ink} />
+            <Text style={styles.itemText}>How SaffBuddy works</Text>
           </Pressable>
 
           <Pressable style={styles.item} onPress={openPrivacyPolicy} accessibilityRole="link">
