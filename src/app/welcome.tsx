@@ -52,7 +52,10 @@ export default function Welcome() {
       {/* Outside the ScrollView so it's always on screen, even on small phones. */}
       <View style={[styles.footer, { paddingBottom: insets.bottom + 16 }]}>
         {/* New user: replace, not push, so Back doesn't return here (or to setup) from the map. */}
-        <Pressable style={styles.button} onPress={() => (fromMenu ? router.back() : router.replace("/"))}
+        {/* canGoBack: if /welcome?from=menu is opened cold (as a link, with nothing underneath),
+            there's nothing to go back to, so go to the map instead. */}
+        <Pressable style={styles.button}
+          onPress={() => (fromMenu && router.canGoBack() ? router.back() : router.replace("/"))}
           accessibilityRole="button">
           <Text style={styles.buttonText}>{fromMenu ? "Done" : "Get started"}</Text>
         </Pressable>
