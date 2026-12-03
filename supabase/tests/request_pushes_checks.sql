@@ -96,9 +96,33 @@ select pg_temp.reset_mark();
 select pg_temp.check('1 m1 posts a request', 'ok:1', pg_temp.post_as('m1'));
 select pg_temp.check('2 every Man not in a request gets "new_request", nobody else',
   'm2:new_request,m3:new_request,m4:new_request', pg_temp.got());
-select pg_temp.check('3 the copy',
-  'new_request=SaffBuddy request!|Open SaffBuddy to see where and when. Multiply your reward and join!',
+select pg_temp.check('3 the copy names the room and a start time',
+  'true',
+  (pg_temp.copy() ~ '^new_request=SaffBuddy request at Thompson Library 057\|Starts at ([1-9]|1[0-2]):[0-5][0-9] [AP]M\. Join and multiply your reward!$')::text);
+-- The exact time, at fixed moments: campus time whatever the database's clock (UTC), across the
+-- clock change. Set as admin and sent directly, since post_request only allows times from now.
+update public.requests set start_time = '2026-12-03 18:45:00+00' where id = pg_temp.req('m1');
+select pg_temp.reset_mark();
+select public.send_push(array[pg_temp.u('m2')], 'new_request', pg_temp.req('m1'));
+select pg_temp.check('3a winter: 18:45 UTC is 1:45 PM in Columbus (EST)',
+  'new_request=SaffBuddy request at Thompson Library 057|Starts at 1:45 PM. Join and multiply your reward!',
   pg_temp.copy());
+update public.requests set start_time = '2026-07-03 04:05:00+00' where id = pg_temp.req('m1');
+select pg_temp.reset_mark();
+select public.send_push(array[pg_temp.u('m2')], 'new_request', pg_temp.req('m1'));
+select pg_temp.check('3b summer, past midnight: 04:05 UTC is 12:05 AM in Columbus (EDT)',
+  'new_request=SaffBuddy request at Thompson Library 057|Starts at 12:05 AM. Join and multiply your reward!',
+  pg_temp.copy());
+update public.requests set start_time = now() + interval '10 minutes' where id = pg_temp.req('m1');
+select pg_temp.reset_mark();
+do $$
+begin
+  perform public.send_push(array[pg_temp.u('m2')], 'new_request', null);
+  insert into results values ('3c NEGATIVE: a new_request push with no request is refused, not sent blank', 'refused', 'allowed');
+exception when invalid_parameter_value then
+  insert into results values ('3c NEGATIVE: a new_request push with no request is refused, not sent blank', 'refused', 'refused');
+end $$;
+select pg_temp.check('3d nothing was sent for it', 'none', pg_temp.got());
 
 -- ---------- 2. A joiner leaves ----------
 select pg_temp.check('4 m2 joins m1', 'ok:1', pg_temp.join_as('m2', 'm1'));
@@ -232,10 +256,15 @@ select pg_temp.check('62 each message has only to, title, body, sound and data',
   (select string_agg(distinct k, ',' order by k) from pg_temp.messages() m, jsonb_object_keys(m) k));
 select pg_temp.check('63 data is only the kind', 'kind',
   (select string_agg(distinct k, ',') from pg_temp.messages() m, jsonb_object_keys(m -> 'data') k));
--- No id (every request, room and user id is a uuid), room, time or gender.
-select pg_temp.check('64 NEGATIVE: no id, room, time or gender in any push', '0',
+-- No id (every request, room and user id is a uuid) or gender in any push, "new_request" included.
+select pg_temp.check('64 NEGATIVE: no id or gender in any push', '0',
   (select count(*) from pg_temp.messages() m
-   where (m - 'to')::text ~* '[0-9a-f]{8}-[0-9a-f]{4}|057|thompson|[0-9]:[0-9]{2}|\m(men|women|brothers?|sisters?)\M')::text);
+   where (m - 'to')::text ~* '[0-9a-f]{8}-[0-9a-f]{4}|\m(men|women|brothers?|sisters?)\M')::text);
+-- Only "new_request" may name a room and time (docs/adr/0003, 2026-12-03).
+select pg_temp.check('64a NEGATIVE: no room or time in any push but new_request', '0',
+  (select count(*) from pg_temp.messages() m
+   where m -> 'data' ->> 'kind' <> 'new_request'
+     and (m - 'to')::text ~* '057|thompson|[0-9]:[0-9]{2}')::text);
 
 -- ---------- 9. Clients can't reach any of it ----------
 select pg_temp.check('65 NEGATIVE: no client can execute the new push functions', 'false',

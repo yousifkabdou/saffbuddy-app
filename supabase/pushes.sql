@@ -14,7 +14,8 @@
      problem can never block or undo a join.
 
    What a push contains (docs/adr/0003): only title, body, a kind for the app's tap routing, and
-   the default sound. Never a room, request id, time, gender or user id.
+   the default sound. Never a request id, room id, gender or user id. Only "new_request" names a
+   room and start time, in its text (decided 2026-12-03); every other kind names neither.
 
    Cleaning up dead phones: Expo answers each request with one "ticket" per message, in order.
    A DeviceNotRegistered ticket means the app is gone from that phone: its token is deleted.
@@ -31,6 +32,7 @@
 
    Live project: run this whole file once in the SQL Editor, then supabase/tests/push_live_checks.sql.
    Safe to run again. For #49, run it again, then request_pushes_2026_11_29.sql. */
+-- (2026-12-03: run this whole file again for the room and time in "new_request", then push_live_checks.sql.)
 
 -- pg_net: HTTP requests from SQL. The check is so npm test's stand-in (supabase/tests/local) is used
 -- as is; on the live project this creates the extension if the dashboard hasn't already.
@@ -96,8 +98,16 @@ revoke all on public.join_push_cooldowns from anon, authenticated;
    trigger: the triggers still decide who *could* be told (push_on_join's flood cooldown relies on
    that), and a new kind can't forget the switches, because it has to be added to the case below.
    Not security definer: only push_on_join() and future triggers (running as the owner) call it,
-   and clients can't execute it (revoked below). Raises on an unknown kind; callers catch that. */
-create or replace function public.send_push(recipients uuid[], kind text)
+   and clients can't execute it (revoked below). Raises on an unknown kind; callers catch that.
+
+   req: the request a "new_request" push is about, so its text can name the room and start time.
+   Only the text: the id itself is never sent. Other kinds ignore it.
+
+   The old two-argument version is dropped first: left next to this one, a two-argument call would
+   match both and fail as ambiguous, and every push would silently stop. */
+drop function if exists public.send_push(uuid[], text);
+
+create or replace function public.send_push(recipients uuid[], kind text, req uuid default null)
 returns void
 language plpgsql
 set search_path = ''
@@ -105,13 +115,15 @@ as $$
 declare
   msg_title text;
   msg_body text;
+  room_label text;
+  start_label text;
   -- Which switch stops this kind: 'new_request', 'joined', 'someone_left', or 'master' for
   -- "now yours", which only the "All notifications" switch stops (see notification_settings.sql).
   switch text;
   batch text[];
   http_id bigint;
 begin
-  -- The copy for each kind (#45). No room, time or gender (docs/adr/0003).
+  -- The copy for each kind (#45). Never gender; only "new_request" names a room and time (docs/adr/0003).
   -- A new kind also needs adding to src/lib/pushRouting.ts if tapping it should open the user's request.
   case kind
     when 'joined' then
@@ -119,8 +131,21 @@ begin
       msg_body := 'May Allah accept your prayer and multiply the reward!';
       switch := 'joined';
     when 'new_request' then
-      msg_title := 'SaffBuddy request!';
-      msg_body := 'Open SaffBuddy to see where and when. Multiply your reward and join!';
+      -- "Thompson Library 057" and "1:45 PM". The time is campus (Columbus) time, like the app
+      -- shows it: the database's own clock is UTC, so the zone has to be named. FM drops the
+      -- leading zero ("1:45", not "01:45").
+      select ro.building || ' ' || ro.room_num,
+             to_char(rq.start_time at time zone 'America/New_York', 'FMHH12:MI AM')
+        into room_label, start_label
+        from public.requests rq
+        join public.rooms ro on ro.id = rq.room_id
+       where rq.id = req;
+      if room_label is null or start_label is null then
+        -- No request to describe: send nothing rather than a push with a blank room.
+        raise exception 'new_request push needs its request' using errcode = '22023';
+      end if;
+      msg_title := 'SaffBuddy request at ' || room_label;
+      msg_body := 'Starts at ' || start_label || '. Join and multiply your reward!';
       switch := 'new_request';
     when 'left' then
       msg_title := 'Someone left your request';
@@ -179,7 +204,7 @@ begin
 end;
 $$;
 
-revoke execute on function public.send_push(uuid[], text) from public, anon, authenticated;
+revoke execute on function public.send_push(uuid[], text, uuid) from public, anon, authenticated;
 
 
 /* "Someone joined": to the request's requester only. Not the joiner (they can't be the requester:
@@ -250,7 +275,9 @@ for each row execute function public.push_on_join();
    it, so the push can't hint at the other gender's requests.
 
    security definer: the poster can't read other users' profiles or tokens; the owner can. It only
-   ever sends the fixed "new_request" push for the row just inserted.
+   ever sends the "new_request" push for the row just inserted. Its text names that row's room and
+   start time, both chosen through post_request's fixed rooms and offsets, so the poster can't put
+   words of their own in it.
    Errors are caught like push_on_join: posting never fails because of a push. */
 create or replace function public.push_on_request()
 returns trigger
@@ -267,7 +294,7 @@ begin
         and p.id <> new.requester -- also excluded by the next line (their request exists now); kept to be explicit
         and not exists (select 1 from public.requests r where r.requester = p.id)
         and not exists (select 1 from public.joiners j where j.member = p.id)
-    ), 'new_request');
+    ), 'new_request', new.id);
   exception when others then
     raise warning 'new request push not sent (%)', sqlstate;
   end;

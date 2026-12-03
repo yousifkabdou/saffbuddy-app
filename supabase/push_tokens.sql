@@ -55,7 +55,7 @@ using (owner = auth.uid());
    Why security definer: moving the row means touching another user's row, which RLS hides.
    It's safe because it only ever writes auth.uid() (from the signed login token) as the owner.
    Accepted risk: someone who knew another user's token could take over that phone's pushes.
-   Tokens are never readable by other users, and pushes carry no room, time or gender (ADR 0003).
+   Tokens are never readable by other users, and pushes carry no gender or IDs (ADR 0003).
 
    Each user keeps at most 10 phones; registering an 11th drops their oldest. This stops one
    account filling the table with fake tokens. */

@@ -5,7 +5,7 @@
      Every claim here must match the code and the live database. Re-check this file whenever
      a change touches what is stored, who can read it, or which outside service receives it. -->
 
-**Effective date:** November 29, 2026
+**Effective date:** December 3, 2026
 
 SaffBuddy helps Ohio State students find people on campus to pray in congregation with. It is run by Yousif Khalid Abdou, an individual developer ("SaffBuddy", "we", "us"), and is not affiliated with The Ohio State University. This policy explains what the app collects, why, who can see it, how long it's kept, and how to delete it. It applies to the SaffBuddy app and the website saffbuddy.app. Using SaffBuddy is also governed by our [Terms of Use](https://saffbuddy.app/terms).
 
@@ -34,7 +34,7 @@ If you've chosen in your iPhone's settings to share analytics with app developer
 
 On your phone, the app keeps your sign-in so you stay logged in, its push token so it can remove it from our server when you sign out, the reminders it has scheduled (see Notifications), a copy of your "all notifications" setting so reminders follow it, and your reminder settings (start and prayer-time reminders on or off). All of these are removed when you sign out or delete your account, except the reminder settings, which stay on the phone until you delete the app.
 
-**Notifications.** Notifications we send say only what kind of thing happened (for example, "A SaffBuddy joined!"), never which room, what time, or whether you're a brother or a sister. They pass through Expo's push service and Apple Push Notification service, which see the notification's text and your phone's push token. **Reminders** the app schedules on your phone itself, such as "Your request starts in 5 minutes" and prayer-time reminders, can name the room and time, because they're created on your phone and never sent to us, Expo, or Apple's push service. You can turn each kind of notification on or off on the app's Notifications screen, or turn them all off at any time in your iPhone's settings.
+**Notifications.** Most notifications we send say only what kind of thing happened (for example, "A SaffBuddy joined!"). The exception is the notification about a new request, which names its room and start time (for example, "SaffBuddy request at Thompson Library 057. Starts at 1:45 PM."). It goes to everyone of the poster's gender who isn't already in a request, and never says who posted it. No notification we send says whether you're a brother or a sister, though a room used by only one gender can hint at it. They pass through Expo's push service and Apple Push Notification service, which see the notification's text and your phone's push token. **Reminders** the app schedules on your phone itself, such as "Your request starts in 5 minutes" and prayer-time reminders, can name the room and time, because they're created on your phone and never sent to us, Expo, or Apple's push service. You can turn each kind of notification on or off on the app's Notifications screen, or turn them all off at any time in your iPhone's settings.
 
 ## What we don't collect
 

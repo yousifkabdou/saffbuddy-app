@@ -33,9 +33,13 @@ insert into results select '5 NEGATIVE: no client rights on the push tables', 'f
 insert into results select '6 NEGATIVE: no client can execute the push functions', 'false',
   (select bool_or(has_function_privilege(r, f, 'EXECUTE'))
    from unnest(array['anon', 'authenticated']) r,
-        unnest(array['public.send_push(uuid[],text)', 'public.process_push_responses()', 'public.push_on_join()',
+        unnest(array['public.send_push(uuid[],text,uuid)', 'public.process_push_responses()', 'public.push_on_join()',
                      'public.push_on_request()', 'public.push_on_leave(uuid,uuid,timestamptz)',
                      'public.push_on_handover(uuid,uuid)', 'public.request_member_ids(uuid)']) f)::text;
+-- 2026-12-03: send_push gained a third argument. If the old two-argument version were still there,
+-- every push call would be ambiguous and fail (caught, so silently: no pushes at all).
+insert into results select '6a only one send_push exists', '1',
+  (select count(*) from pg_proc where proname = 'send_push' and pronamespace = 'public'::regnamespace)::text;
 insert into results select '7 the push triggers are security definer with search_path pinned', 'true',
   (select bool_and(prosecdef and proconfig @> array['search_path=""']) from pg_proc
    where oid in ('public.push_on_join()'::regprocedure, 'public.push_on_request()'::regprocedure))::text;
