@@ -5,7 +5,7 @@ import { formatTime } from "@/lib/requestTime";
 
 // Notifications the phone schedules for itself (expo-notifications), worked out as plain data so
 // every rule can be tested without a phone. The scheduling itself is in src/lib/reminderScheduler.ts.
-// These never leave the phone, so unlike server pushes (docs/adr/0003) they may name the room and time.
+// These never leave the phone, so unlike most server pushes (docs/adr/0003) they may name the room and time.
 
 const MINUTE = 60 * 1000;
 

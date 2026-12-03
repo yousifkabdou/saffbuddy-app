@@ -261,7 +261,9 @@ select pg_temp.check('41 NEGATIVE: no client rights on the push tables', 'false'
 select pg_temp.check('42 NEGATIVE: no client can execute the push functions', 'false',
   (select bool_or(has_function_privilege(r, f, 'EXECUTE'))
    from unnest(array['anon', 'authenticated']) r,
-        unnest(array['public.send_push(uuid[],text)', 'public.process_push_responses()', 'public.push_on_join()']) f)::text);
+        unnest(array['public.send_push(uuid[],text,uuid)', 'public.process_push_responses()', 'public.push_on_join()']) f)::text);
+select pg_temp.check('42a only one send_push exists (two would make every two-argument call ambiguous)', '1',
+  (select count(*) from pg_proc where proname = 'send_push' and pronamespace = 'public'::regnamespace)::text);
 select pg_temp.check('43 push_on_join is security definer with search_path pinned', 'true',
   (select prosecdef and proconfig @> array['search_path=""'] from pg_proc
    where oid = 'public.push_on_join()'::regprocedure)::text);
