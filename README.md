@@ -37,7 +37,7 @@ Privacy is the core design rule, and it's enforced by the database, not the app.
 - **Gender-separated.** Users only ever see requests, counts and live-update channels of their own gender; everyone else gets zero rows.
 - **Anonymous until you join.** Before joining, you see a request's room, start time and joiner count, never who posted it.
 - **No location or prayer history.** Prayer rooms are fixed, so there's no GPS matching. Your location stays on your phone to move the map and is never sent or stored. Requests are deleted when they end.
-- **Content-free pushes.** Server notifications carry no room, time, gender or ID, so Expo and Apple never learn where or when anyone prays. Reminders that name the room are scheduled on the phone and never leave it.
+- **Minimal pushes.** Server notifications carry no gender, ID or poster. Only the new-request push names its room and start time, so people can decide at a glance; the rest say only what kind of thing happened. Reminders that name the room are scheduled on the phone and never leave it.
 - **Anonymous metrics only.** The one thing kept is a count of congregations per room per day, with no user IDs or times.
 
 ## How it works
@@ -49,7 +49,7 @@ iOS app (React Native / Expo)
 Supabase Postgres ── RLS, grants, security-definer functions
    ├─ pg_cron   → deletes expired requests every minute, records anonymous count
    ├─ triggers  → Realtime "changed" ping per gender (no data) → clients refetch
-   └─ triggers  → pg_net → Expo push API → APNs (content-free messages)
+   └─ triggers  → pg_net → Expo push API → APNs (no gender or IDs)
 ```
 
 - Leaving, cancelling and handover run as **one database function** with per-user advisory locks, so simultaneous actions can't break the one-request rule.
