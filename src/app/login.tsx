@@ -7,7 +7,7 @@ import { ActivityIndicator, Alert, KeyboardAvoidingView, Pressable, StyleSheet, 
 import { openLegalPage, PRIVACY_POLICY_URL, TERMS_URL } from "@/lib/legal";
 import { Text, TextInput } from "@/components/AppText";
 import {
-  isOsuEmail, isReviewEmail, isSixDigitCode, OSU_ONLY, passwordErrorMessage, RESEND_COOLDOWN_SECONDS,
+  isReviewEmail, isSixDigitCode, passwordErrorMessage, RESEND_COOLDOWN_SECONDS,
   secondsToWait, sendCodeErrorMessage, verifyCodeErrorMessage,
 } from "@/lib/authErrors";
 import { isOffline, OFFLINE_ERROR } from "@/lib/network";
@@ -65,8 +65,11 @@ export default function Login(){
       setPasswordFor(address); // show the password step instead of sending a code
       return;
     }
-    if (!sentTo && !isOsuEmail(address)) {
-      setEmailError(OSU_ONLY);
+    // No OSU check here: people the developer invites can sign up with other addresses, and only
+    // the server can see the invite list. A refused address comes back from the sign-up hook and
+    // shows the same "Use your @osu.edu email address." (sendCodeErrorMessage).
+    if (!sentTo && !address) {
+      setEmailError("Enter your email address.");
       return;
     }
     setSending(true);

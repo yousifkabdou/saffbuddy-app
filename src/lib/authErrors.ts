@@ -13,8 +13,9 @@ export const RESEND_COOLDOWN_SECONDS = 60;
 const NO_CONNECTION = "No connection. Check your internet and try again.";
 export const OSU_ONLY = "Use your @osu.edu email address.";
 
-// Checked in the app so a typo gets an instant answer. The server still enforces it
-// (supabase/verify_osu_email.sql), so this isn't a security check.
+// The OSU part of the server's rule (supabase/verify_osu_email.sql). The login screen no longer
+// uses it, since invited people can sign up with other addresses and only the server knows who's
+// invited. Not a security check either way.
 export function isOsuEmail(email: string) {
   return /^[^\s@]+@osu\.edu$/i.test(email);
 }
@@ -56,7 +57,7 @@ export function sendCodeErrorMessage(error: AuthErrorLike): string {
     return "Too many codes requested. Wait a few minutes and try again.";
   if (error.code === "email_address_invalid" || error.code === "validation_failed")
     return "Enter a valid email address.";
-  // Our sign-up hook's refusal (non-OSU email) comes back with its own message.
+  // Our sign-up hook's refusal (not OSU, not invited) comes back with its own message.
   if (/osu\.edu/i.test(error.message)) return OSU_ONLY;
   return "Couldn't send the code. Try again in a minute.";
 }
