@@ -20,7 +20,10 @@
    7. expire_requests() locks the rows it counts, so a mid-run Leave/Cancel can't skew the tally.
    (2026-11-25: is_osu_email below was tightened to match verify_osu_email.sql, and now also
    allows the one App Review address review@saffbuddy.app. To apply just that on the live
-   project, run verify_osu_email.sql again; it's safe to re-run.) */
+   project, run verify_osu_email.sql again; it's safe to re-run.)
+   (2026-12-04: is_osu_email below is superseded by invite_list_2026_12_04.sql, which adds the
+   invite list. Re-running this file puts back the version without invites; run that file
+   again afterwards.) */
 
 begin;
 
