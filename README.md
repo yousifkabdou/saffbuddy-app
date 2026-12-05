@@ -27,7 +27,7 @@ SaffBuddy is an iOS app that helps Ohio State students pray in congregation. Pic
 - **Live updates:** requests and joins appear on every open phone within about a second, with no refresh
 - **Prayer times** for campus, calculated on the phone with a live countdown, always in Columbus time
 - **Notifications:** server pushes (new request, someone joined or left, handover) and on-device reminders (5 minutes before your request, each prayer time, optional 30-minute heads-up), each with its own switch
-- **Sign-in** with a one-time email code, limited to `@osu.edu` addresses
+- **Sign-in** with a one-time email code, limited to `@osu.edu` addresses plus a short invite list the developer manages in the database
 
 ## Privacy and security
 

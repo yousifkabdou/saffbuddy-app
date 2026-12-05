@@ -5,7 +5,7 @@
      Not written by a lawyer. Patterned on the safety, warranty, liability, release and indemnity
      sections of location and meetup apps (Strava, Life360, Meetup); have it reviewed before relying on it. -->
 
-**Effective date:** November 27, 2026
+**Effective date:** December 4, 2026
 
 These Terms of Use ("Terms") are an agreement between you and Yousif Khalid Abdou, the individual who develops and runs SaffBuddy ("SaffBuddy", "we", "us"). They cover the SaffBuddy app, the website saffbuddy.app, and everything they provide (together, the "Service").
 
@@ -15,13 +15,13 @@ These Terms of Use ("Terms") are an agreement between you and Yousif Khalid Abdo
 
 ## 1. What SaffBuddy is, and what it isn't
 
-SaffBuddy is a free tool that lets Ohio State students post and join requests to pray in congregation at fixed prayer locations on campus.
+SaffBuddy is a free tool that lets Ohio State students post and join requests to pray in congregation at fixed prayer locations on campus. Most users are Ohio State students; a small number are people we've invited who aren't.
 
 SaffBuddy only passes along information. It does **not**:
 
 - organize, host, run, supervise, or attend any prayer or gathering;
 - own, manage, open, or control any prayer location, building, or room;
-- check who other users are beyond confirming that they received a code at an @osu.edu email address;
+- check who other users are beyond confirming that they received a code at an @osu.edu email address or at an address we invited;
 - provide religious rulings or guidance; or
 - provide any emergency, safety, or security service.
 
@@ -31,11 +31,11 @@ SaffBuddy only passes along information. It does **not**:
 
 To use the Service, you must:
 
-- be a current Ohio State student with an active @osu.edu email address;
+- be a current Ohio State student with an active @osu.edu email address, or someone we have invited to use the Service;
 - be at least 13 years old, and if you are under 18, have permission from a parent or legal guardian, who also agrees to these Terms for you; and
 - not be barred from using the Service by law or by a past suspension from it.
 
-One account we run for Apple's app review is the only account that doesn't use an @osu.edu address.
+Only people we invite, and one account we run for Apple's app review, can have an account that doesn't use an @osu.edu address.
 
 You are responsible for your account and for everything done through it. Keep access to your email and phone secure, and tell us at support@saffbuddy.app if you think someone else has used your account.
 
@@ -50,7 +50,7 @@ You agree not to:
 - post a request you don't intend to attend, or post requests to mislead, harass, or gather people for anything other than prayer;
 - harass, threaten, intimidate, stalk, or harm any person, or use the Service to find, follow, or track anyone;
 - use someone else's account or email address, or let someone else use yours;
-- try to get around the Service's access rules, including the OSU-email check, the separation of brothers' and sisters' requests, or the limits on what other users can see;
+- try to get around the Service's access rules, including the sign-up email check, the separation of brothers' and sisters' requests, or the limits on what other users can see;
 - access, collect, or copy data from the Service by automated means, or try to identify any user from it;
 - interfere with, overload, probe, or attack the Service or the systems it runs on; or
 - use the Service in a way that breaks any law or any rule of The Ohio State University or of the place you are in.
@@ -61,7 +61,7 @@ We may remove any request, and suspend or delete any account, at any time and fo
 
 **SaffBuddy connects you with people you may not know. You are solely responsible for your own safety and for your decisions and conduct, including whether to go to a prayer location, whether to join or attend a congregation, and how you interact with anyone you meet.**
 
-- **We don't screen users.** We don't run background checks, verify identities beyond the OSU-email code, or monitor what users do in person. Another user's name, gender, or request may be untrue.
+- **We don't screen users.** We don't run background checks, verify identities beyond the email sign-in code, or monitor what users do in person. Another user's name, gender, or request may be untrue, and another user may not be an Ohio State student.
 - **We aren't responsible for other users.** We are not responsible for the conduct, statements, or actions of any user or other person, on or off the Service, before, during, or after any prayer or meeting. Any dispute between you and another user is between you and that user.
 - **Use common sense.** Meet only in the listed public prayer locations, trust your judgment, leave any situation that feels unsafe, and follow the rules of the building you're in.
 - **Prayer locations.** Room details, descriptions, map positions, and directions may be wrong, out of date, or incomplete. A room may be locked, closed, in use, moved, or unsuitable. Directions are given by Apple Maps or Google Maps, not by us. Always pay attention to your surroundings and to traffic.

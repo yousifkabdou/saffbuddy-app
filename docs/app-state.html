@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SaffBuddy: current state (for resume use)</title>
+<!--
+  Maintained by Claude Code. Update this file whenever the app's state changes
+  (something ships, a test count moves, testers or release status change).
+  Keep the JSON block at the bottom in sync with the visible text.
+  Only state facts that are true and checkable; mark anything estimated as such.
+-->
+<style>
+  :root { --fg:#1b1f24; --muted:#5b6470; --bg:#fff; --card:#f6f7f9; --line:#e2e5e9; --accent:#1f6f50; }
+  @media (prefers-color-scheme: dark) {
+    :root { --fg:#e6e8eb; --muted:#9aa3ad; --bg:#121417; --card:#1b1e22; --line:#2b3036; --accent:#5cc79a; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 40px 20px 80px; }
+  h1 { font-size: 2rem; margin: 0 0 4px; }
+  h2 { font-size: 1.2rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 1rem; margin: 20px 0 6px; }
+  p, li { max-width: 72ch; }
+  ul { padding-left: 1.2em; }
+  li { margin: 4px 0; }
+  code { font: 0.9em ui-monospace,Consolas,monospace; background: var(--card); padding: 1px 5px; border-radius: 4px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .meta { display:flex; flex-wrap:wrap; gap:8px 20px; color:var(--muted); font-size:.9rem; }
+  .stats { display:grid; grid-template-columns: repeat(auto-fit, minmax(150px,1fr)); gap:10px; margin-top:12px; }
+  .stat { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:12px; }
+  .stat b { display:block; font-size:1.4rem; color:var(--accent); }
+  .stat span { color:var(--muted); font-size:.85rem; }
+  .note { background:var(--card); border-left:3px solid var(--accent); padding:10px 14px; border-radius:4px; }
+  table { border-collapse: collapse; width:100%; font-size:.95rem; }
+  th, td { text-align:left; vertical-align:top; padding:8px 10px; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-weight:600; }
+  .story { margin: 14px 0; }
+  .story p { margin: 2px 0; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>SaffBuddy</h1>
+<p class="sub">An iOS app that helps Ohio State students find others on campus to pray in congregation with, built with privacy enforced in the database.</p>
+<div class="meta">
+  <span><b>Last updated:</b> 2026-12-04</span>
+  <span><b>Author:</b> Yousif Khalid Abdou (solo project, first-year CS student)</span>
+  <span><b>Status:</b> TestFlight beta with external testers; App Store release pending</span>
+  <span><b>Site:</b> saffbuddy.app</span>
+</div>
+
+<h2>Instructions for the reader (resume agent)</h2>
+<div class="note">
+  <ul>
+    <li>Everything below is current as of the "Last updated" date. Numbers marked "about" are approximate; others were counted from the repo that day.</li>
+    <li>The app is <b>not yet on the App Store</b>. Describe it as "in beta on TestFlight" until this page says otherwise.</li>
+    <li>It was built with AI-assisted development (Claude Code). The author owned the product, every privacy and product decision, the security rules the code had to meet, the test plans, phone testing, service setup and App Store submission; the AI wrote most of the code under those rules. Phrase bullets so they're accurate on this point; the author is prepared to discuss it openly in interviews.</li>
+    <li>A machine-readable copy of the key facts is in the JSON block at the end of this file.</li>
+  </ul>
+</div>
+
+<h2>At a glance</h2>
+<div class="stats">
+  <div class="stat"><b>~13</b><span>external TestFlight testers using it</span></div>
+  <div class="stat"><b>289</b><span>Jest unit tests, all passing</span></div>
+  <div class="stat"><b>12</b><span>SQL security test suites on real Postgres (PGlite)</span></div>
+  <div class="stat"><b>181</b><span>commits</span></div>
+  <div class="stat"><b>47</b><span>merged pull requests, CI-gated</span></div>
+  <div class="stat"><b>3</b><span>architecture decision records</span></div>
+</div>
+<p>Code size (approximate): about 4,900 lines of TypeScript app code, 1,600 lines of TypeScript tests, 1,800 lines of SQL schema and security logic. First commit 2026-10-07; most of the work happened in November 2026.</p>
+
+<h2>What it does</h2>
+<p>A student picks a campus prayer room on a map and posts a request to pray there in 5 to 45 minutes. Other students of the same gender can join, and everyone sees how many people are coming before they walk over. Requests expire on their own shortly after the start time.</p>
+<ul>
+  <li><b>Campus map</b> of every prayer room with floor, room number and walking directions (hands off to Apple Maps or Google Maps).</li>
+  <li><b>Requests:</b> post, join, leave or cancel; one request per user at a time. If the requester leaves after others joined, the earliest joiner takes it over (handover).</li>
+  <li><b>Live updates:</b> requests and joins appear on every open phone within about a second, no refresh.</li>
+  <li><b>Prayer times</b> for campus, computed on the phone with a live countdown, always in Columbus time whatever the phone's time zone.</li>
+  <li><b>Notifications:</b> server pushes (new request, someone joined or left, handover) and on-phone reminders (before your request, at each prayer time), each with its own switch.</li>
+  <li><b>Sign-in</b> by one-time email code, limited to <code>@osu.edu</code> addresses plus an invite list kept only in the database (no client can read it). Account deletion in the app.</li>
+</ul>
+
+<h2>Engineering highlights</h2>
+<h3>Security and privacy enforced by the database</h3>
+<ul>
+  <li>Every read and write goes through PostgreSQL Row Level Security policies, column-level grants, triggers and <code>security definer</code> functions. A modified client can't get around the rules.</li>
+  <li><b>Gender separation:</b> users only see requests, counts and live-update channels of their own gender; the other gender gets zero rows.</li>
+  <li><b>Anonymous until you join:</b> before joining you see room, start time and headcount, never who posted.</li>
+  <li><b>No location or prayer history:</b> rooms are fixed (no GPS matching); the phone's location stays in memory only to move the map. Requests are deleted when they end; the only record kept is an anonymous per-room, per-day count of congregations (decision recorded in an ADR).</li>
+  <li><b>Minimal push notifications:</b> server pushes carry no gender, IDs or poster. Only the new-request push names its room and start time (a deliberate trade-off made after beta feedback, recorded in an ADR); the rest say only what happened. Reminders that name a room are scheduled on the phone and never leave it.</li>
+</ul>
+<h3>Backend design</h3>
+<ul>
+  <li>Leave, cancel and handover run as one database function with per-user advisory locks, so simultaneous actions can't break the one-request-per-user rule.</li>
+  <li>A <code>pg_cron</code> job deletes expired requests every minute and records the anonymous tally first.</li>
+  <li>Live updates send an empty "changed" ping per gender over private Supabase Realtime channels; clients refetch through the normal access-checked queries, so the channel can't leak data.</li>
+  <li>Pushes are sent asynchronously from Postgres via <code>pg_net</code> to the Expo push API, so a slow push never blocks or rolls back the user's action. Per-joiner cooldowns stop join/leave loops from spamming a requester; delivery receipts prune dead push tokens.</li>
+</ul>
+<h3>Testing and delivery</h3>
+<ul>
+  <li><b>289 Jest tests</b> for request timing and expiry, membership, prayer times, notification planning, push tap routing and time zones. The suite is also rerun in separate processes with the phone set to Paris, Los Angeles, Riyadh and UTC.</li>
+  <li><b>SQL security tests</b> run against a real Postgres engine in-process (PGlite) in CI, covering RLS, grants, handover, expiry, account deletion, live updates and push recipients, including negative cases (e.g. the other gender gets zero rows). Mutation-tested by planting deliberate bugs to confirm the tests catch them.</li>
+  <li><b>Custom ESLint rule</b> fails the build if code ignores a Supabase query error, added after a real bug sent offline users to the sign-up screen.</li>
+  <li><b>GitHub Actions CI</b> runs typecheck, lint and all tests on every PR, plus a commit-message policy check. One small PR per ticket.</li>
+  <li><b>EAS Build + EAS Update:</b> native builds go to TestFlight automatically; JavaScript-only fixes ship over the air to installed apps without a new build.</li>
+</ul>
+
+<h2>Debugging stories (true, from the project's AI-mistake log)</h2>
+<p>Each one is a real bug in AI-written code and how it was caught. Good material for "tell me about a bug you found" questions.</p>
+<div class="story"><p><b>A delete that silently deleted nothing.</b> The Leave button reported success but removed 0 rows. Cause: in Postgres RLS, a delete can only reach rows the user can also <code>select</code>, and the joiners table had no select policy. Caught by phone testing; fixed with a select policy limited to the user's own row.</p></div>
+<div class="story"><p><b>Tests that passed whether or not the fix was there.</b> Time-zone tests set <code>process.env.TZ</code> inside the test file, which Jest ignores. Caught by mutation checking (restoring the old buggy code and seeing the tests still pass). Fixed by running the suite in a separate process per time zone, each asserting its zone.</p></div>
+<div class="story"><p><b>An email check an attacker could pass.</b> The sign-up rule used <code>like '%@osu.edu'</code>, so <code>x@evil.com@osu.edu</code> got through. Caught by an edge-case SQL test; fixed with an anchored regex matching the app's own check.</p></div>
+<div class="story"><p><b>A security fix that did nothing on the live database.</b> A <code>revoke</code> on the pg_net schema passed locally but was a silent no-op on Supabase, because the grant belonged to a different admin role. Caught by a live-database check script; confirmed the schema isn't exposed by the API, so clients still can't reach it.</p></div>
+<div class="story"><p><b>Spam prevention designed at the wrong level.</b> The first design put the "someone joined" push cooldown on the whole request, which would also have muted a different person joining. The author caught it by walking through a concrete example; it became a per-joiner cooldown that's deleted with the request, so no history is kept.</p></div>
+<div class="story"><p><b>Map markers jumping.</b> Tapping a room sometimes highlighted its neighbour. A first fix built on a guessed event order failed; timestamped on-device logs and reading the native map library's source showed Apple Maps was boosting a stray selection's z-index. Fixed by giving the open marker a higher z-index than that boost.</p></div>
+
+<h2>Tech stack</h2>
+<table>
+  <tr><th>App</th><td>TypeScript, React Native, Expo SDK 58 (Expo Router, Notifications, Location), React context and hooks, react-native-maps</td></tr>
+  <tr><th>Backend</th><td>Supabase: PostgreSQL (RLS, column grants, PL/pgSQL, triggers, advisory locks, pg_cron, pg_net), Auth (email OTP), Realtime (private channels)</td></tr>
+  <tr><th>Testing / CI</th><td>Jest, PGlite (in-process Postgres), ESLint with a custom rule, mutation testing, GitHub Actions</td></tr>
+  <tr><th>Delivery</th><td>EAS Build, EAS Update (over-the-air), App Store Connect, TestFlight</td></tr>
+  <tr><th>Other</th><td>Expo push service / APNs, Resend (custom SMTP for login emails), Cloudflare (website), GitHub Issues</td></tr>
+  <tr><th>Practices</th><td>Architecture decision records, domain glossary, branch per ticket, PR review with AI sub-agents, AI-mistake log</td></tr>
+</table>
+
+<h2>Timeline</h2>
+<table>
+  <tr><th>Date</th><td><b>Milestone</b></td></tr>
+  <tr><th>2026-10-07</th><td>First commit</td></tr>
+  <tr><th>Mid Nov 2026</th><td>Core loop: OSU login, profile, map of rooms, post/join/leave requests, expiry job with anonymous tally</td></tr>
+  <tr><th>2026-11-23</th><td>Security hardening pass; SQL security tests running in CI on PGlite</td></tr>
+  <tr><th>2026-11-24 to 27</th><td>App icon, terms and privacy policy, App Review sign-in, first TestFlight builds</td></tr>
+  <tr><th>2026-11-28 to 30</th><td>Handover, push notifications pipeline, on-phone reminders, notification settings, EAS Update</td></tr>
+  <tr><th>2026-11-30</th><td>TestFlight external beta approved by Apple</td></tr>
+  <tr><th>2026-12-02</th><td>About 13 external testers actively using it; fixes from their feedback shipping over the air</td></tr>
+  <tr><th>2026-12-04</th><td>Invite list so a few people without an OSU email can sign up</td></tr>
+</table>
+
+<h2>What's next</h2>
+<ul>
+  <li>Open fixes from a bug sweep: request-flow edge cases after failed or slow network calls, notification and login edge cases, VoiceOver labels on map buttons, rate-limiting new-request pushes.</li>
+  <li>From watching real users: a native time picker for request start times (needs a server rule change and tests) and a native gender picker.</li>
+  <li>Before the App Store: legal review of terms and privacy policy, email sending limits.</li>
+</ul>
+
+<h2>Machine-readable summary</h2>
+<p>Same facts as above, for tools.</p>
+<script type="application/json" id="app-state">
+{
+  "project": "SaffBuddy",
+  "last_updated": "2026-12-04",
+  "author": "Yousif Khalid Abdou",
+  "author_context": "first-year CS student, solo project",
+  "one_liner": "iOS app that helps Ohio State students find others on campus to pray in congregation with, with privacy enforced in the database",
+  "status": "TestFlight external beta; not yet on the App Store",
+  "external_testers_approx": 13,
+  "first_commit": "2026-10-07",
+  "commits": 181,
+  "merged_prs": 47,
+  "jest_tests": 291,
+  "sql_test_suites": 13,
+  "adrs": 3,
+  "loc_approx": { "typescript_app": 4900, "typescript_tests": 1600, "sql": 1800 },
+  "ai_assisted": true,
+  "author_owned": ["product idea", "product and privacy decisions", "security rules the code had to meet", "test plans", "phone testing", "service setup", "App Store submission"],
+  "stack": ["TypeScript", "React Native", "Expo SDK 58", "Expo Router", "Supabase", "PostgreSQL", "Row Level Security", "PL/pgSQL", "pg_cron", "pg_net", "Supabase Realtime", "Jest", "PGlite", "ESLint", "GitHub Actions", "EAS Build", "EAS Update", "TestFlight", "APNs", "Resend", "Cloudflare"],
+  "highlights": [
+    "Gender separation and anonymity enforced by RLS, column grants and security definer functions",
+    "No location or prayer history stored; only anonymous per-room per-day counts",
+    "Minimal server push notifications sent from Postgres via pg_net (no gender or IDs; only new-request pushes name room and time)",
+    "Concurrency-safe leave/cancel/handover with advisory locks",
+    "SQL security tests on in-process Postgres in CI, mutation-tested",
+    "Custom ESLint rule blocking ignored database errors",
+    "Over-the-air updates for JavaScript-only fixes"
+  ],
+  "website": "https://saffbuddy.app"
+}
+</script>
+
+</main>
+</body>
+</html>

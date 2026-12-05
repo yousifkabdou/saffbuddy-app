@@ -5,9 +5,9 @@
      Every claim here must match the code and the live database. Re-check this file whenever
      a change touches what is stored, who can read it, or which outside service receives it. -->
 
-**Effective date:** December 3, 2026
+**Effective date:** December 4, 2026
 
-SaffBuddy helps Ohio State students find people on campus to pray in congregation with. It is run by Yousif Khalid Abdou, an individual developer ("SaffBuddy", "we", "us"), and is not affiliated with The Ohio State University. This policy explains what the app collects, why, who can see it, how long it's kept, and how to delete it. It applies to the SaffBuddy app and the website saffbuddy.app. Using SaffBuddy is also governed by our [Terms of Use](https://saffbuddy.app/terms).
+SaffBuddy helps Ohio State students find people on campus to pray in congregation with. Most people who use it are Ohio State students, but not all of them: we also invite a small number of people who don't have an @osu.edu email address. It is run by Yousif Khalid Abdou, an individual developer ("SaffBuddy", "we", "us"), and is not affiliated with The Ohio State University. This policy explains what the app collects, why, who can see it, how long it's kept, and how to delete it. It applies to the SaffBuddy app and the website saffbuddy.app. Using SaffBuddy is also governed by our [Terms of Use](https://saffbuddy.app/terms).
 
 We collect as little as we can: SaffBuddy never keeps a record of who prayed where.
 
@@ -15,7 +15,8 @@ We collect as little as we can: SaffBuddy never keeps a record of who prayed whe
 
 | Data | Why | How long we keep it |
 | --- | --- | --- |
-| Your OSU email address | To sign you in with a one-time code. Only @osu.edu addresses can sign up, except one account we run for Apple's app review. | Until you delete your account |
+| Your email address (an @osu.edu address for most users) | To sign you in with a one-time code. Only @osu.edu addresses can sign up, plus a small number of people we invite and one account we run for Apple's app review. | Until you delete your account |
+| If we invite you without an @osu.edu address: your email address, on our invite list (never shown to anyone) | So you can sign up | Until you delete your account or ask us to remove it. If you never sign up, until you ask us to remove it or we remove it ourselves |
 | Your first name | Shown to you on your profile | Until you delete your account |
 | Your gender (brother or sister) | To keep brothers' and sisters' requests and rooms separate | Until you delete your account |
 | Your current request or the request you joined (room and start time) | So others can see there is a congregation and join it | Deleted automatically about 10 minutes after the start time, or sooner if you cancel it. If you leave, you're removed from it; a request you posted that others joined carries on with them instead of being deleted (see the next row for the one thing kept after you leave) |
@@ -64,13 +65,13 @@ We protect your information with access rules enforced by the database and with 
 
 ## Deleting your account
 
-In the app, open the menu, then **Profile → Delete account**. This immediately deletes your account, name, gender, email, and your phones' push tokens, and removes you from any request you're in. If others had joined a request you posted, it's handed over to the earliest of them instead of being cancelled, with nothing about you left on it. Sign-in records held by Supabase and copies in backups may remain for a limited time before they're removed under those providers' policies. The anonymous daily counts stay, because they don't contain anything about you.
+In the app, open the menu, then **Profile → Delete account**. This immediately deletes your account, name, gender, email (and removes it from our invite list, if we invited you), and your phones' push tokens, and removes you from any request you're in. If others had joined a request you posted, it's handed over to the earliest of them instead of being cancelled, with nothing about you left on it. Sign-in records held by Supabase and copies in backups may remain for a limited time before they're removed under those providers' policies. The anonymous daily counts stay, because they don't contain anything about you.
 
 You can also email support@saffbuddy.app from your account's email address to ask for deletion, for a copy of your data, or for a correction. We'll respond within 30 days.
 
 ## Children
 
-SaffBuddy is meant for Ohio State students and isn't directed at children under 13. We don't knowingly collect information from anyone under 13. If we learn that we have, we'll delete it. Users under 18 need permission from a parent or legal guardian (see our Terms of Use).
+SaffBuddy is meant for Ohio State students and the people we invite, and isn't directed at children under 13. We don't knowingly collect information from anyone under 13. If we learn that we have, we'll delete it. Users under 18 need permission from a parent or legal guardian (see our Terms of Use).
 
 ## Changes
 
