@@ -58,3 +58,7 @@ Times Claude's code or review was wrong, and how it was caught.
   Caught by a /code-review of the whole #45 spec. Fixed by matching the old migration's grants to the schema (with a test that every migration's grants appear in the schema files), a "handed over to them" message, and the missing ADR note.
 - **2026-12-01:** Claude's "How SaffBuddy works" menu item (#66) made the welcome screen's Done call router.back() whenever ?from=menu was set, so opening that link cold (nothing underneath in the stack) left Done doing nothing.
   Caught by the overnight bug-sweep reviewer for auth. Fixed by going back only when canGoBack(), and to the map otherwise.
+- **2026-12-05:** Claude's heartbeat check H6 required heartbeat() to be the only function in public that anon can run, which passes locally but would fail on the live project: Supabase adds its own event trigger function (rls_auto_enable) there.
+  Caught by the /code-review spec sub-agent before the SQL was run live. Fixed by not counting event trigger and extension functions, which no client can call through the API.
+- **2026-12-05:** Four of Claude's SQL check files (security, invite, handover, overnight) ended with `where not (actual = expected or ...)`, which skips a check whose result is null instead of failing it, so a broken check could pass silently. No check was hiding a null at the time.
+  Caught by the /code-review standards sub-agent while reviewing the heartbeat. Fixed with `coalesce(..., false)`, after a scratch test showed the old filter missed a null result.

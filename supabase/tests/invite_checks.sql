@@ -155,7 +155,9 @@ declare failed text;
 begin
   select string_agg(test || ' (expected ' || expected || ', got ' || coalesce(actual, 'null') || ')', '; ')
   into failed from results
-  where not (actual = expected or (expected = 'error' and actual like 'error:%'));
+  -- coalesce: if actual is null, the comparison is null and "not null" is null too, so without it
+  -- a check that returned nothing would be skipped instead of failing.
+  where not coalesce(actual = expected or (expected = 'error' and actual like 'error:%'), false);
   if failed is not null then raise exception 'FAIL: %', failed; end if;
 end $$;
 
