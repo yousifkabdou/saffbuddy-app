@@ -45,7 +45,7 @@
 <h1>SaffBuddy</h1>
 <p class="sub">An iOS app that helps Ohio State students find others on campus to pray in congregation with, built with privacy enforced in the database.</p>
 <div class="meta">
-  <span><b>Last updated:</b> 2026-12-04</span>
+  <span><b>Last updated:</b> 2026-12-05</span>
   <span><b>Author:</b> Yousif Khalid Abdou (solo project, first-year CS student)</span>
   <span><b>Status:</b> TestFlight beta with external testers; App Store release pending</span>
   <span><b>Site:</b> saffbuddy.app</span>
@@ -64,10 +64,10 @@
 <h2>At a glance</h2>
 <div class="stats">
   <div class="stat"><b>~13</b><span>external TestFlight testers using it</span></div>
-  <div class="stat"><b>289</b><span>Jest unit tests, all passing</span></div>
-  <div class="stat"><b>12</b><span>SQL security test suites on real Postgres (PGlite)</span></div>
-  <div class="stat"><b>181</b><span>commits</span></div>
-  <div class="stat"><b>47</b><span>merged pull requests, CI-gated</span></div>
+  <div class="stat"><b>291</b><span>Jest unit tests, all passing</span></div>
+  <div class="stat"><b>13</b><span>SQL security test suites on real Postgres (PGlite)</span></div>
+  <div class="stat"><b>190</b><span>commits</span></div>
+  <div class="stat"><b>49</b><span>merged pull requests, CI-gated</span></div>
   <div class="stat"><b>3</b><span>architecture decision records</span></div>
 </div>
 <p>Code size (approximate): about 4,900 lines of TypeScript app code, 1,600 lines of TypeScript tests, 1,800 lines of SQL schema and security logic. First commit 2026-10-07; most of the work happened in November 2026.</p>
@@ -101,7 +101,7 @@
 </ul>
 <h3>Testing and delivery</h3>
 <ul>
-  <li><b>289 Jest tests</b> for request timing and expiry, membership, prayer times, notification planning, push tap routing and time zones. The suite is also rerun in separate processes with the phone set to Paris, Los Angeles, Riyadh and UTC.</li>
+  <li><b>291 Jest tests</b> for request timing and expiry, membership, prayer times, notification planning, push tap routing and time zones. The suite is also rerun in separate processes with the phone set to Paris, Los Angeles, Riyadh and UTC.</li>
   <li><b>SQL security tests</b> run against a real Postgres engine in-process (PGlite) in CI, covering RLS, grants, handover, expiry, account deletion, live updates and push recipients, including negative cases (e.g. the other gender gets zero rows). Mutation-tested by planting deliberate bugs to confirm the tests catch them.</li>
   <li><b>Custom ESLint rule</b> fails the build if code ignores a Supabase query error, added after a real bug sent offline users to the sign-up screen.</li>
   <li><b>GitHub Actions CI</b> runs typecheck, lint and all tests on every PR, plus a commit-message policy check. One small PR per ticket.</li>
@@ -138,6 +138,7 @@
   <tr><th>2026-11-30</th><td>TestFlight external beta approved by Apple</td></tr>
   <tr><th>2026-12-02</th><td>About 13 external testers actively using it; fixes from their feedback shipping over the air</td></tr>
   <tr><th>2026-12-04</th><td>Invite list so a few people without an OSU email can sign up</td></tr>
+  <tr><th>2026-12-05</th><td>Daily GitHub Actions heartbeat so the free database doesn't pause over breaks; fixed SQL checks that skipped a null result instead of failing</td></tr>
 </table>
 
 <h2>What's next</h2>
@@ -152,15 +153,15 @@
 <script type="application/json" id="app-state">
 {
   "project": "SaffBuddy",
-  "last_updated": "2026-12-04",
+  "last_updated": "2026-12-05",
   "author": "Yousif Khalid Abdou",
   "author_context": "first-year CS student, solo project",
   "one_liner": "iOS app that helps Ohio State students find others on campus to pray in congregation with, with privacy enforced in the database",
   "status": "TestFlight external beta; not yet on the App Store",
   "external_testers_approx": 13,
   "first_commit": "2026-10-07",
-  "commits": 181,
-  "merged_prs": 47,
+  "commits": 190,
+  "merged_prs": 49,
   "jest_tests": 291,
   "sql_test_suites": 13,
   "adrs": 3,
