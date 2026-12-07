@@ -141,11 +141,14 @@ export function useRequests(
     if (insertError){
       console.log(insertError.message);
       onActionError("join", insertError);
-    } else {
-      // Show it straight away; if the refetch below fails, the screen still shows the truth
-      // (otherwise it would offer Join again, and a second tap would be refused).
-      setMyJoinedId(requestId);
+      // A refused join often means the request changed (cancelled, or started) since the list
+      // loaded, so reload the list too; otherwise it keeps offering a Join that can't work.
+      await Promise.all([loadRequests(), loadJoins()]);
+      return;
     }
+    // Show it straight away; if the refetch below fails, the screen still shows the truth
+    // (otherwise it would offer Join again, and a second tap would be refused).
+    setMyJoinedId(requestId);
     await loadJoins();
   });
 

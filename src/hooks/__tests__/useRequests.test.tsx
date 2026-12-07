@@ -75,6 +75,23 @@ describe("postRequest", () => {
   });
 });
 
+describe("joinRequest", () => {
+  it("reloads the list after a failed join, so a request that's gone stops offering Join", async () => {
+    queue("from:requests", { data: [row("req-other")], error: null });
+    const { result, onActionError } = await renderUseRequests();
+    expect(result.current.requests.map((r) => r.id)).toEqual(["req-other"]);
+
+    // The requester cancelled just before the tap, so the insert is refused.
+    queue("from:joiners", failed("violates row-level security policy"));
+    queue("from:requests", { data: [], error: null });
+    await act(() => result.current.joinRequest("req-other"));
+
+    expect(onActionError).toHaveBeenCalledWith("join", expect.anything());
+    expect(result.current.requests).toEqual([]);
+    expect(result.current.myJoinedId).toBeNull();
+  });
+});
+
 describe("leaveRequest", () => {
   it("reloads after a failed cancel, so a cancel that went through still shows the user as out", async () => {
     queue("from:requests", { data: [row("req-mine")], error: null });
