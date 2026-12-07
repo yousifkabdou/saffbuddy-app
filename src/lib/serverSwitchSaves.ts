@@ -40,6 +40,9 @@ export function createServerSwitchSaves<K extends string>({ save, show, onSaved,
         if (waiting[key] === 0) show(key, confirmed[key]);
         if (ok) await onSaved(key, value);
         else onFailed();
+      }).catch((e) => {
+        // Without this, one error would leave the queue rejected and every later flip unsaved.
+        console.log("switch save step failed:", e instanceof Error ? e.message : String(e));
       });
       return queue;
     },

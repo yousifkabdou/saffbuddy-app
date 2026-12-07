@@ -82,6 +82,17 @@ describe("server switch saves", () => {
     expect(h.shown.enabled).toBe(false); // its own save is still on its way
   });
 
+  it("keeps saving later flips after something after a save throws", async () => {
+    const h = harness({ enabled: true, joined: true });
+    h.onSaved.mockImplementationOnce(async () => { throw new Error("re-plan failed"); });
+    h.saves.flip("enabled", false);
+    await h.finishNext(true);
+    h.saves.flip("joined", false);
+    await h.finishNext(false);
+    expect(h.shown.joined).toBe(true); // the second save ran, failed, and put the switch back
+    expect(h.onFailed).toHaveBeenCalledTimes(1);
+  });
+
   it("tells the screen about a save that worked", async () => {
     const h = harness({ enabled: true, joined: true });
     h.saves.flip("enabled", false);

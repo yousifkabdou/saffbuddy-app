@@ -78,7 +78,8 @@ export default function NotificationsScreen() {
     return () => sub.remove();
   }, [checkPermission]);
 
-  // Never asked yet (rare: the map asks first). Asks, saves the token, and plans the reminders.
+  // Never asked yet (rare: the map asks first). Asks, then plans the reminders; syncPushToken
+  // resolves once the user has answered, and saves the token in the background.
   const askPermission = async () => {
     await syncPushToken();
     await checkPermission();
