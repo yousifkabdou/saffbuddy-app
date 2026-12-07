@@ -75,6 +75,16 @@ create temp table results (test text, expected text, actual text);
 create function pg_temp.check(test text, expected text, actual text) returns void language sql as $$
   insert into results values (test, expected, coalesce(actual, 'null'))
 $$;
+-- Lets a test user post again in the same run, skipping the 2-minute post cooldown (#67; its own
+-- checks are in post_cooldown_checks.sql). Does nothing where supabase/post_cooldown.sql hasn't
+-- been run yet (no post_cooldowns table), so this file works on the live project before and after.
+-- execute: a plain delete would fail on the missing table even when skipped.
+create function pg_temp.skip_post_cooldowns() returns void language plpgsql as $$
+begin
+  if to_regclass('public.post_cooldowns') is not null then
+    execute 'delete from public.post_cooldowns';
+  end if;
+end $$;
 grant insert on results to authenticated;
 
 -- ---------- 1. Someone posts a request ----------
@@ -142,7 +152,7 @@ select pg_temp.check('31 NEGATIVE: with the master off, even "now yours" isn''t 
 select pg_temp.check('32 n4 cancels', 'ok:1', pg_temp.leave_as('n4'));
 delete from public.notification_settings where owner = pg_temp.u('n3');
 select pg_temp.reset_mark();
-delete from public.post_cooldowns; -- posting again in the same run: skip the 2-minute post cooldown (#67; own checks in post_cooldown_checks.sql)
+select pg_temp.skip_post_cooldowns();
 select pg_temp.check('33 n1 posts', 'ok:1', pg_temp.post_as('n1'));
 select pg_temp.check('34 n3 (no row) is told; n4 (master off) isn''t; n2 is', 'n2:new_request,n3:new_request', pg_temp.got());
 
