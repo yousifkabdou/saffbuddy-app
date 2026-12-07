@@ -3,9 +3,10 @@
 # nothing runs on the live database, nothing goes out with eas: that all waits for the morning.
 #
 # Usage (from the repo, main checked out and clean):
-#   powershell -File scripts\fix-loop.ps1                  # default tickets
-#   powershell -File scripts\fix-loop.ps1 -Tickets 71,72    # chosen tickets, in this order
-#   powershell -File scripts\fix-loop.ps1 -Smoke            # one tiny session to test the plumbing
+#   powershell -ExecutionPolicy Bypass -File scripts\fix-loop.ps1                  # default tickets
+#   powershell -ExecutionPolicy Bypass -File scripts\fix-loop.ps1 -Tickets 71,72    # chosen tickets, in this order
+#   powershell -ExecutionPolicy Bypass -File scripts\fix-loop.ps1 -Smoke            # one tiny session to test the plumbing
+# (Windows blocks .ps1 files by default; the bypass applies to this one run only.)
 # Logs: .overnight\runs.log, plus .overnight\<ticket>\ with each session's output and check results.
 param(
   [int[]]$Tickets = @(71, 72, 73, 74, 69),  # most user-facing first, in case a usage limit stops the night early
@@ -162,6 +163,12 @@ try {
     git push -q -u origin $branch
     $draft = if ($problems) { @('--draft') } else { @() }
     $url = gh pr create --base main --head $branch --title "$title (#$t)" --body-file $bodyFile @draft
+    # GitHub can briefly refuse a PR for a branch it has only just received: retry once.
+    if ($LASTEXITCODE -ne 0) {
+      Start-Sleep -Seconds 15
+      $url = gh pr create --base main --head $branch --title "$title (#$t)" --body-file $bodyFile @draft
+    }
+    if ($LASTEXITCODE -ne 0) { $url = "NO PR (gh pr create failed; branch is pushed, body in .overnight\$t\pr.md)" }
     $u = $r.usage
     Write-Log ("#$t done in $mins min, turns=$($r.num_turns), out=$($u.output_tokens): $url" +
       $(if ($problems) { " DRAFT: $($problems -join '; ')" } else { '' }))
