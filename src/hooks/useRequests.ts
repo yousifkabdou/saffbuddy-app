@@ -121,10 +121,14 @@ export function useRequests(
   // the insert policy refuse it, and a gender that failed to load here doesn't matter.
   const postRequest = (roomID: string, minutes: number) => runAction(async () => {
     if (await isOffline()) return onActionError("post", OFFLINE_ERROR); // fail fast instead of waiting on a doomed fetch
-    const { error } = await supabase.rpc("post_request", { room: roomID, minutes });
+    const { data, error } = await supabase.rpc("post_request", { room: roomID, minutes });
     if (error){
       console.log(error.message);
       onActionError("post", error);
+    } else {
+      // post_request returns the new request's id. Mark it as ours straight away (like Join does);
+      // if the refetch below fails, the row still shows as Yours instead of offering Join.
+      setMyRequestId(data);
     }
     await loadRequests(); // refresh the list so the new request shows up (or, on failure, shows why it didn't)
   });
@@ -171,17 +175,18 @@ export function useRequests(
     if (error) {
       console.log(error.message);
       onActionError(action, error);
-      return;
+    } else {
+      // What each answer means is in leaveOutcome() (src/lib/membership.ts, with tests). If they're
+      // out, show that now; the refetch below confirms.
+      const outcome = leaveOutcome(data as LeaveResult, action);
+      if (outcome.error) onActionError(action, outcome.error);
+      if (outcome.out) {
+        setMyRequestId(null);
+        setMyJoinedId(null);
+      }
     }
-    // What each answer means is in leaveOutcome() (src/lib/membership.ts, with tests). If they're
-    // out, show that now; the refetch below confirms.
-    const outcome = leaveOutcome(data as LeaveResult, action);
-    if (outcome.error) onActionError(action, outcome.error);
-    if (outcome.out) {
-      setMyRequestId(null);
-      setMyJoinedId(null);
-    }
-    // Both: a handover keeps the request in the list but changes its count and who holds it.
+    // Refetch even after an error: a timeout can hide a leave that did go through, and only the
+    // server knows. Both: a handover keeps the request in the list but changes its count and who holds it.
     await Promise.all([loadRequests(), loadJoins()]);
   });
 
