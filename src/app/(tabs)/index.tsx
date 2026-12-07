@@ -275,7 +275,7 @@ export default function Index() {
       <View style={[styles.mapButtons, { bottom: tabBarHeight + 12 }]}>
         {/* Back to campus: the same view the map starts with. Always shown, even without location. */}
         <GlassView style={styles.mapButton} glassEffectStyle="regular" isInteractive>
-          <Pressable style={styles.mapButtonPress} onPress={() => {
+          <Pressable style={styles.mapButtonPress} accessibilityRole="button" accessibilityLabel="Back to campus" onPress={() => {
             // Same "fly" camera move as the location button. ~2200m altitude matches the starting zoom.
             mapRef.current?.animateCamera({
               center: { latitude: CAMPUS_REGION.latitude, longitude: CAMPUS_REGION.longitude },
@@ -288,14 +288,17 @@ export default function Index() {
         </GlassView>
         {locationAllowed &&
         <GlassView style={styles.mapButton} glassEffectStyle="regular" isInteractive>
-          <Pressable style={styles.mapButtonPress} onPress={recenter}>
+          <Pressable style={styles.mapButtonPress} onPress={recenter}
+            accessibilityRole="button" accessibilityLabel="Show my location">
             <Ionicons name="navigate-outline" size={22} color={colors.grey} />
           </Pressable>
         </GlassView>}
       </View>}
       {selectedRoom &&
       <View style={[styles.panel, { paddingBottom: tabBarHeight + 16 }]}>
-        <Pressable style={styles.closeButton} onPress={closePanel}>
+        {/* Icon-only buttons need a label, or VoiceOver reads the ✕ as "multiplication x" (#69). */}
+        <Pressable style={styles.closeButton} onPress={closePanel}
+          accessibilityRole="button" accessibilityLabel="Close">
           <Text style={styles.closeText}>✕</Text>
         </Pressable>
 
@@ -343,13 +346,15 @@ export default function Index() {
               <Text style={styles.timeUnit} numberOfLines={1} adjustsFontSizeToFit>min</Text>
             </Pressable>
           ))}
-          <Pressable style={styles.pickerClose} onPress={() => setPanelMode("buttons")}>
+          <Pressable style={styles.pickerClose} onPress={() => setPanelMode("buttons")}
+            accessibilityRole="button" accessibilityLabel="Close">
             <Text style={styles.closeText}>✕</Text>
           </Pressable>
         </View>
         :
         <View style={styles.actions}>
-          <Pressable style={styles.directionsButton} onPress={() => openDirections(selectedRoom)}>
+          <Pressable style={styles.directionsButton} onPress={() => openDirections(selectedRoom)}
+            accessibilityRole="button" accessibilityLabel="Directions">
             <Ionicons name="location" size={24} color={colors.scarlet} />
           </Pressable>
           {/* Once a request is in progress, the prayer is happening: "Done" ends it with no warning.
