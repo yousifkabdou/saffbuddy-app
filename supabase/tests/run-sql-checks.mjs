@@ -32,7 +32,7 @@ const CHECKS = ["security_checks.sql", "expiry_checks.sql", "delete_account_chec
 // check files get run in the SQL Editor there in between, and must work (#67: handover_checks
 // broke live because it used post_cooldowns before post_cooldown.sql had been run).
 // Take a file out of here once it's been run live.
-const NOT_YET_LIVE = { "post_cooldown.sql": "post_cooldown_checks.sql" };
+const NOT_YET_LIVE = {}; // e.g. { "post_cooldown.sql": "post_cooldown_checks.sql" } until it was run live on 2026-12-06
 
 async function run(db, label, file) {
   try {

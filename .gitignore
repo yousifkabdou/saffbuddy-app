@@ -44,3 +44,6 @@ example
 # generated native folders
 /ios
 /android
+
+# overnight fix loop logs (scripts/fix-loop.ps1)
+.overnight/
