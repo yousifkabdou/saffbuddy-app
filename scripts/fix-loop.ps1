@@ -95,7 +95,10 @@ $template = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'fix-loop-prompt.md'
 
 # Keep Windows awake while this runs (closing a laptop lid can still sleep it: keep it open and plugged in).
 Add-Type -Namespace Win32 -Name Power -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint flags);'
-[Win32.Power]::SetThreadExecutionState(0x80000001) | Out-Null  # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
+# Decimal, not hex: PowerShell 5.1 reads 0x80000001 as a negative Int32, which won't convert to uint.
+$ES_CONTINUOUS = [uint32]2147483648        # 0x80000000
+$ES_SYSTEM_REQUIRED = [uint32]1            # 0x00000001
+[Win32.Power]::SetThreadExecutionState($ES_CONTINUOUS -bor $ES_SYSTEM_REQUIRED) | Out-Null
 
 Write-Log "Night starting: tickets $($Tickets -join ', ')"
 try {
@@ -167,7 +170,7 @@ try {
     if ($stopNight) { Write-Log 'Stopping the night (likely a usage limit).'; break }
   }
 } finally {
-  [Win32.Power]::SetThreadExecutionState(0x80000000) | Out-Null  # back to normal sleep
+  [Win32.Power]::SetThreadExecutionState($ES_CONTINUOUS) | Out-Null  # back to normal sleep
   if ((git branch --show-current) -ne 'main') { git checkout -q main }
   Write-Log 'Night over.'
 }
