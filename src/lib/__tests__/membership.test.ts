@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@jest/globals";
 import { PrayerRequest } from "@/data/request";
-import { joinableInRoom, leaveKind, membership } from "@/lib/membership";
+import { joinableInRoom, leaveKind, leaveOutcome, membership } from "@/lib/membership";
+import { ALREADY_STARTED_ERROR, HANDED_OVER_ERROR, NOTHING_DELETED_ERROR, TOO_SOON_ERROR } from "@/lib/errors";
 
 const MINUTE = 60 * 1000;
 const now = Date.UTC(2026, 10, 23, 18, 0); // fixed instant, so the tests don't depend on the real clock
@@ -105,5 +106,41 @@ describe("joinableInRoom", () => {
     const started = at("started", "r1", -5);
     const next = at("next", "r1", 15);
     expect(joinableInRoom([started, next], "r1", now, [null, null])).toBe(next);
+  });
+});
+
+// What the app does with leave_request()'s answer (supabase/joins.sql).
+describe("leaveOutcome", () => {
+  it("left and cancelled: out of it, no message", () => {
+    expect(leaveOutcome("left", "leave")).toEqual({ out: true, error: null });
+    expect(leaveOutcome("cancelled", "cancel")).toEqual({ out: true, error: null });
+  });
+
+  it("handed over after tapping Leave: out of it, no message (that's what Leave said it would do)", () => {
+    expect(leaveOutcome("handed_over", "leave")).toEqual({ out: true, error: null });
+  });
+
+  it("handed over after tapping Cancel: out of it, but told it carries on with someone else", () => {
+    expect(leaveOutcome("handed_over", "cancel")).toEqual({ out: true, error: HANDED_OVER_ERROR });
+  });
+
+  it("too_late: still in it, told it's already started", () => {
+    expect(leaveOutcome("too_late", "cancel")).toEqual({ out: false, error: ALREADY_STARTED_ERROR });
+    expect(leaveOutcome("too_late", "leave")).toEqual({ out: false, error: ALREADY_STARTED_ERROR });
+  });
+
+  // #67: a cancel within 2 minutes of posting is refused; nothing changed on the server.
+  it("too_soon: still in it, told to wait", () => {
+    expect(leaveOutcome("too_soon", "cancel")).toEqual({ out: false, error: TOO_SOON_ERROR });
+  });
+
+  // The button said Leave (a joiner was showing), but they left just before the tap, so the server
+  // treated it as a cancel and refused it as too soon.
+  it("too_soon after tapping Leave: same", () => {
+    expect(leaveOutcome("too_soon", "leave")).toEqual({ out: false, error: TOO_SOON_ERROR });
+  });
+
+  it("null (wasn't in a request any more): told nothing was removed", () => {
+    expect(leaveOutcome(null, "cancel")).toEqual({ out: false, error: NOTHING_DELETED_ERROR });
   });
 });

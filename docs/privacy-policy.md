@@ -5,7 +5,7 @@
      Every claim here must match the code and the live database. Re-check this file whenever
      a change touches what is stored, who can read it, or which outside service receives it. -->
 
-**Effective date:** December 4, 2026
+**Effective date:** December 6, 2026
 
 SaffBuddy helps Ohio State students find people on campus to pray in congregation with. Most people who use it are Ohio State students, but not all of them: we also invite a small number of people who don't have an @osu.edu email address. It is run by Yousif Khalid Abdou, an individual developer ("SaffBuddy", "we", "us"), and is not affiliated with The Ohio State University. This policy explains what the app collects, why, who can see it, how long it's kept, and how to delete it. It applies to the SaffBuddy app and the website saffbuddy.app. Using SaffBuddy is also governed by our [Terms of Use](https://saffbuddy.app/terms).
 
@@ -19,7 +19,7 @@ We collect as little as we can: SaffBuddy never keeps a record of who prayed whe
 | If we invite you without an @osu.edu address: your email address, on our invite list (never shown to anyone) | So you can sign up | Until you delete your account or ask us to remove it. If you never sign up, until you ask us to remove it or we remove it ourselves |
 | Your first name | Shown to you on your profile | Until you delete your account |
 | Your gender (brother or sister) | To keep brothers' and sisters' requests and rooms separate | Until you delete your account |
-| Your current request or the request you joined (room and start time) | So others can see there is a congregation and join it | Deleted automatically about 10 minutes after the start time, or sooner if you cancel it. If you leave, you're removed from it; a request you posted that others joined carries on with them instead of being deleted (see the next row for the one thing kept after you leave) |
+| Your current request or the request you joined (room and start time, and for a request you posted, when you posted it; never shown to anyone) | So others can see there is a congregation and join it, and so a request can't be cancelled in its first 2 minutes (to stop repeated posting from flooding others with notifications) | Deleted automatically about 10 minutes after the start time, or sooner if you cancel it. If you leave, you're removed from it; a request you posted that others joined carries on with them instead of being deleted (see the next row for the one thing kept after you leave) |
 | A record that you joined a request, kept if you leave it (which request, and when you last joined; never shown to anyone) | To stop someone joining and leaving over and over to flood the requester with notifications | Deleted with the request: about 10 minutes after its start time, or when it's cancelled |
 | Sign-in records kept by our login provider (such as the time and IP address of a sign-in) | Security and abuse prevention | Kept by Supabase under its own retention rules, which may extend after your account is deleted |
 | Technical logs of requests to our server (time, IP address and account ID; never which room) | Security and debugging | A few days, under Supabase's log retention |

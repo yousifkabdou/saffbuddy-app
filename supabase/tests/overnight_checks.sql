@@ -186,6 +186,9 @@ select pg_temp.check('O26 join just before the cutoff works', 'ok:1',
   pg_temp.attempt(pg_temp.u('x2'), format('insert into public.joiners values (%L, %L)', pg_temp.u('x2'), pg_temp.request_of(pg_temp.u('x1')))));
 select pg_temp.check('O27 leave just before the cutoff works', 'left',
   pg_temp.value_as(pg_temp.u('x2'), 'select public.leave_request()'));
+-- These requests count as posted 5 minutes ago, so the 2-minute Cancel cooldown (#67) doesn't
+-- apply here; it has its own checks in cancel_cooldown_checks.sql.
+update public.requests set posted_at = now() - interval '5 minutes';
 select pg_temp.check('O28 cancel just before the cutoff works', 'cancelled',
   pg_temp.value_as(pg_temp.u('x1'), 'select public.leave_request()'));
 

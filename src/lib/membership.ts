@@ -1,4 +1,5 @@
 import { PrayerRequest } from "@/data/request";
+import { ALREADY_STARTED_ERROR, AppError, HANDED_OVER_ERROR, NOTHING_DELETED_ERROR, TOO_SOON_ERROR } from "@/lib/errors";
 import { isExpired, isInProgress } from "@/lib/requestTime";
 
 // What the user is "in" right now, worked out from the loaded data and the clock.
@@ -37,8 +38,34 @@ export function membership({ requests, myRequestId, myJoinedId, doneId, now }: {
 // and nobody has joined (leave_request() deletes the request), "leave" otherwise (a requester with
 // joiners hands it over to the earliest joiner; a joiner just leaves). The database decides for
 // real at the moment of the tap, so a join that lands just before still gets handed over.
-export function leaveKind(isRequester: boolean, joiners: number): "cancel" | "leave" {
+export type LeaveKind = "cancel" | "leave";
+export function leaveKind(isRequester: boolean, joiners: number): LeaveKind {
   return isRequester && joiners === 0 ? "cancel" : "leave";
+}
+
+// What leave_request() (supabase/joins.sql) answered for Leave/Cancel.
+export type LeaveResult = "left" | "cancelled" | "handed_over" | "too_late" | "too_soon" | null;
+
+// What the app does with that answer: whether the user is out of the request now, and what to tell them.
+//   left / cancelled / handed_over: they're out. A handover after tapping Cancel gets a note: the
+//     button said Cancel (nobody had shown up on this phone yet), but someone had just joined.
+//   too_late: past the join cutoff; the server's clock decided, not the phone's. Still in it.
+//   too_soon: a cancel within 2 minutes of posting (#67). Still in it.
+//   null: they weren't in a request any more (cancelled or expired meanwhile).
+export function leaveOutcome(result: LeaveResult, action: LeaveKind): { out: boolean; error: AppError | null } {
+  switch (result) {
+    case "left":
+    case "cancelled":
+      return { out: true, error: null };
+    case "handed_over":
+      return { out: true, error: action === "cancel" ? HANDED_OVER_ERROR : null };
+    case "too_late":
+      return { out: false, error: ALREADY_STARTED_ERROR };
+    case "too_soon":
+      return { out: false, error: TOO_SOON_ERROR };
+    default:
+      return { out: false, error: NOTHING_DELETED_ERROR };
+  }
 }
 
 // The request the map should offer to Join in a room, instead of posting a second one there.

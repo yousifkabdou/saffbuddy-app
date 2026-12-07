@@ -15,3 +15,5 @@ Note (2026-11-30): server pushes (supabase/pushes.sql) keep two short-lived reco
 - `join_push_cooldowns`: which joiner was last announced in which request, and when. It outlives a leave so a rejoin within a minute isn't announced again, but is deleted with the request (expiry, cancel, account deletion) or the joiner's account. While the request exists, the same fact is already in `joiners`.
 - `push_receipts`: the push token and Expo's delivery id for each push sent, so tokens of phones that no longer have the app can be removed. Deleted once checked (about 15 minutes), and after a day at most. Since a token belongs to an account, a receipt briefly shows that the account was sent some push at that time, but not which kind or about what.
 Both are listed in the privacy policy.
+
+Note (2026-12-06): to stop post/cancel loops flooding everyone of a gender with "new request" pushes (#67), a request also stores when it was posted (`posted_at`), and a cancel within 2 minutes of that is refused. It's part of the request row, so it's deleted with it (expiry, cancel or account deletion) and never outlives it. Clients can't read or set it. Listed in the privacy policy.

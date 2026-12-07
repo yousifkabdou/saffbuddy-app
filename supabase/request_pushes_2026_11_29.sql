@@ -2,7 +2,8 @@
    SQL Editor, as a whole: FIRST run supabase/pushes.sql again (it adds the push functions this
    calls), THEN this file. It also has to come after handover_2026_11_28.sql: running that one
    again would put back the leave_request_as() without pushes (if it ever is, run this again).
-   Safe to run again.
+   Safe to run again, but running it again removes the Cancel cooldown (#67) from
+   leave_request_as(): if it ever is, run cancel_cooldown_2026_12_06.sql again after it.
 
    Before running it: npm test passes (request_pushes_checks.sql checks who gets which push).
    After running it: run supabase/tests/push_live_checks.sql and handover_checks.sql.

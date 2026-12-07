@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@jest/globals";
-import { actionErrorMessage, ALREADY_STARTED_ERROR, HANDED_OVER_ERROR, isNetworkError, NOTHING_DELETED_ERROR } from "@/lib/errors";
+import { actionErrorMessage, ALREADY_STARTED_ERROR, HANDED_OVER_ERROR, isNetworkError, NOTHING_DELETED_ERROR, TOO_SOON_ERROR } from "@/lib/errors";
 import { OFFLINE_ERROR } from "@/lib/network";
 
 const NO_CONNECTION = "No connection. Check your internet and try again.";
@@ -79,5 +79,18 @@ describe("actionErrorMessage", () => {
   });
   it("ALREADY_STARTED is not mistaken for a network error", () => {
     expect(isNetworkError(ALREADY_STARTED_ERROR)).toBe(false);
+  });
+});
+
+// #67: the server refuses a cancel in the first 2 minutes after posting.
+describe("TOO_SOON", () => {
+  it("explains the wait, for Cancel and for a Leave that turned into a cancel", () => {
+    const message = "A request can't be cancelled in its first 2 minutes, since others were just notified. Try again in a moment.";
+    expect(actionErrorMessage("cancel", TOO_SOON_ERROR)).toBe(message);
+    expect(actionErrorMessage("leave", TOO_SOON_ERROR)).toBe(message);
+  });
+
+  it("is not mistaken for a network error", () => {
+    expect(isNetworkError(TOO_SOON_ERROR)).toBe(false);
   });
 });

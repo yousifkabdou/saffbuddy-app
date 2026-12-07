@@ -150,6 +150,9 @@ select pg_temp.check('H10 the new requester is still one role only: cannot join 
 select pg_temp.check('H11 the old requester is free again: can post a new request', 'ok:1',
   pg_temp.attempt(pg_temp.u('h1'), format('select public.post_request(%L, 15)', pg_temp.room())));
 
+-- These requests count as posted 5 minutes ago, so the 2-minute Cancel cooldown (#67) doesn't
+-- apply here; it has its own checks in cancel_cooldown_checks.sql.
+update public.requests set posted_at = now() - interval '5 minutes';
 -- h2 is now alone in the request: leaving cancels it. Then h1 and h7 cancel theirs, for the next part.
 update base set m = pg_temp.pings('requests:Men');
 select pg_temp.check('C1 requester alone leaves: cancelled', 'cancelled',
@@ -187,6 +190,7 @@ select pg_temp.check('S7 a joiner leaving still works as before: left', 'left',
   pg_temp.value_as(pg_temp.u('h2'), 'select public.leave_request()'));
 select pg_temp.check('S7b ...and the request carries on with h3 as requester', 'false/true',
   pg_temp.is_joined(pg_temp.u('h2')) || '/' || (pg_temp.request_of(pg_temp.u('h3')) = (select r1 from ids))::text);
+update public.requests set posted_at = now() - interval '5 minutes'; -- past the Cancel cooldown (#67)
 select pg_temp.check('S8 the last one alone cancels', 'cancelled',
   pg_temp.value_as(pg_temp.u('h3'), 'select public.leave_request()'));
 select pg_temp.check('S8b ...and the request is gone', '0',
@@ -200,6 +204,7 @@ select pg_temp.check('S9 same joined_at: handed_over', 'handed_over',
   pg_temp.value_as(pg_temp.u('h1'), 'select public.leave_request()'));
 select pg_temp.check('S9b ...to the lower user id (h2), h5 stays joined', 'true/true',
   (pg_temp.request_of(pg_temp.u('h2')) = (select r1 from ids))::text || '/' || pg_temp.is_joined(pg_temp.u('h5')));
+update public.requests set posted_at = now() - interval '5 minutes'; -- past the Cancel cooldown (#67)
 select pg_temp.value_as(pg_temp.u('h5'), 'select public.leave_request()');
 select pg_temp.value_as(pg_temp.u('h2'), 'select public.leave_request()');
 

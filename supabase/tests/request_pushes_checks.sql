@@ -159,6 +159,9 @@ select pg_temp.check('19 handed to m3, who is now alone: the alone variant', 'm3
 select pg_temp.check('20 the copy',
   'now_yours_alone=This request is now yours|The original requester left. InshaAllah others join.', pg_temp.copy());
 select pg_temp.reset_mark();
+-- These requests count as posted 5 minutes ago, so the 2-minute Cancel cooldown (#67) doesn't
+-- apply here; it has its own checks in cancel_cooldown_checks.sql.
+update public.requests set posted_at = now() - interval '5 minutes';
 select pg_temp.check('21 m3 cancels (alone)', 'ok:1', pg_temp.leave_as('m3'));
 select pg_temp.check('22 NEGATIVE: a cancel sends nothing', 'none', pg_temp.got());
 

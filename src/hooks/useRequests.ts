@@ -1,7 +1,7 @@
 import { PrayerRequest } from "@/data/request";
-import { ALREADY_STARTED_ERROR, AppError, HANDED_OVER_ERROR, NOTHING_DELETED_ERROR, RequestAction } from "@/lib/errors";
+import { ALREADY_STARTED_ERROR, AppError, RequestAction } from "@/lib/errors";
 import { isOffline, OFFLINE_ERROR } from "@/lib/network";
-import { leaveKind } from "@/lib/membership";
+import { leaveKind, leaveOutcome, LeaveResult } from "@/lib/membership";
 import { isInProgress } from "@/lib/requestTime";
 import { supabase } from "@/lib/supabase";
 import { RealtimeChannel } from "@supabase/supabase-js";
@@ -11,9 +11,6 @@ import { AppState } from "react-native";
 // How long to wait after a ping before refetching, so a burst of pings
 // (e.g. the cron job deleting several requests) causes one refetch, not several.
 const PING_DEBOUNCE_MS = 300;
-
-// What leave_request() (supabase/joins.sql) returns. null = the user wasn't in a request.
-type LeaveOutcome = "left" | "cancelled" | "handed_over" | "too_late" | null;
 
 // Request data and actions, shared by any screen that shows requests.
 // Panel/UI state (which room is open, picker vs. confirm) stays in the screen.
@@ -171,21 +168,16 @@ export function useRequests(
     if (await isOffline()) return onActionError(action, OFFLINE_ERROR);
 
     const { data, error } = await supabase.rpc("leave_request");
-    const outcome = data as LeaveOutcome;
     if (error) {
       console.log(error.message);
       onActionError(action, error);
       return;
     }
-    // 'left' | 'cancelled' | 'handed_over': the user is out of it. Show that now; the refetch confirms.
-    // 'too_late': it passed the join cutoff (the server's clock decided, not the phone's).
-    // null: they weren't in a request any more (it was cancelled or expired meanwhile).
-    if (outcome === "too_late") onActionError(action, ALREADY_STARTED_ERROR);
-    else if (outcome === null) onActionError(action, NOTHING_DELETED_ERROR);
-    else {
-      // The button said Cancel (no joiners had shown up on this phone yet), but the server saw one
-      // and handed the request over. The user is still out of it, but should know it carries on.
-      if (outcome === "handed_over" && action === "cancel") onActionError(action, HANDED_OVER_ERROR);
+    // What each answer means is in leaveOutcome() (src/lib/membership.ts, with tests). If they're
+    // out, show that now; the refetch below confirms.
+    const outcome = leaveOutcome(data as LeaveResult, action);
+    if (outcome.error) onActionError(action, outcome.error);
+    if (outcome.out) {
       setMyRequestId(null);
       setMyJoinedId(null);
     }
