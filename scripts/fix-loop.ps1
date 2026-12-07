@@ -44,8 +44,13 @@ $denied = @(
 )
 $attribution = 'Co-Authored-By:\s*Claude|Generated with \[Claude'
 
-$dir = Join-Path $repo '.overnight'  # gitignored
+$dir = Join-Path $repo '.overnight'
 New-Item -ItemType Directory -Force $dir | Out-Null
+# Hidden from git through .git/info/exclude (this computer only), not .gitignore: Expo's runtime
+# fingerprint includes .gitignore, so editing it stops eas updates reaching installed builds.
+$exclude = Join-Path $repo '.git\info\exclude'
+if (-not (Test-Path $exclude)) { New-Item -ItemType File -Force $exclude | Out-Null }
+if (-not (Select-String -Path $exclude -Pattern '^\.overnight/$' -Quiet)) { Add-Content -Path $exclude -Value '.overnight/' }
 # Belt and braces with CLAUDE.md: CI fails any commit or PR carrying Claude attribution.
 # A file, not a JSON argument: PowerShell 5.1 strips the double quotes out of arguments to programs.
 $settings = Join-Path $dir 'settings.json'
