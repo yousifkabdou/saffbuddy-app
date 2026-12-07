@@ -23,7 +23,8 @@ const SCHEMA_ORDER = [
 // re-run here only to prove they're safe to run again (the live project runs the first two again
 // for #51, and the last two once each to add them).
 const MIGRATIONS = ["hardening_2026_11_23.sql", "handover_2026_11_28.sql", "request_pushes_2026_11_29.sql",
-  "notification_settings.sql", "pushes.sql", "invite_list_2026_12_04.sql", "heartbeat.sql", "post_cooldown.sql"];
+  "notification_settings.sql", "pushes.sql", "invite_list_2026_12_04.sql", "heartbeat.sql", "tests/local/cancel_cooldown_as_run_live.sql", "undo_cancel_cooldown_2026_12_06.sql",
+  "undo_cancel_cooldown_2026_12_06.sql", "post_cooldown.sql"];
 const CHECKS = ["security_checks.sql", "expiry_checks.sql", "delete_account_checks.sql", "live_updates_checks.sql", "overnight_checks.sql", "handover_checks.sql", "push_tokens_checks.sql", "push_checks.sql", "request_pushes_checks.sql", "notification_settings_checks.sql", "notification_switch_pushes_checks.sql", "invite_checks.sql", "heartbeat_checks.sql", "post_cooldown_checks.sql"];
 
 async function run(db, label, file) {
