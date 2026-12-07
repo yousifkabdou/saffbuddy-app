@@ -1,6 +1,8 @@
 /* Request handover (#46), 2026-11-28. Run ONCE on the live project in the SQL Editor, as a whole,
    AFTER hardening_2026_11_23.sql (running that one again would re-grant direct deletes; if it
    ever is, run this file again after it). Safe to run again: every step replaces or re-creates.
+   Running this again removes the Cancel cooldown (#67) from leave_request_as(): if it ever is,
+   run request_pushes_2026_11_29.sql and then cancel_cooldown_2026_12_06.sql again after it.
 
    Before running it: npm test passes (it builds a local database from the schema files, runs both
    migrations, then the checks in supabase/tests/, including handover_checks.sql).

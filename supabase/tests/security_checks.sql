@@ -209,6 +209,9 @@ select pg_temp.check('R26 NEGATIVE: trigger refuses a join for someone holding a
 -- "select 1 where ... = 'x'" returns ok:1 only if leave_request() returned x.
 select pg_temp.check('R27 joiner leaves before the cutoff', 'ok:1',
   pg_temp.attempt(pg_temp.u('m2'), 'select 1 where public.leave_request() = ''left'''));
+-- These requests count as posted 5 minutes ago, so the 2-minute Cancel cooldown (#67) doesn't
+-- apply here; it has its own checks in cancel_cooldown_checks.sql.
+update public.requests set posted_at = now() - interval '5 minutes';
 select pg_temp.check('R28 requester (now alone) cancels before the cutoff', 'ok:1',
   pg_temp.attempt(pg_temp.u('m1'), 'select 1 where public.leave_request() = ''cancelled'''));
 
