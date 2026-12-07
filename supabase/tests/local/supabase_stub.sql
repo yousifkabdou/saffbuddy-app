@@ -27,8 +27,9 @@ create table auth.users (
   email text,
   email_change text default ''
 );
+-- Like Supabase's own: an unset or empty setting (no one signed in) gives null, not an error.
 create function auth.uid() returns uuid language sql stable as $$
-  select nullif(current_setting('request.jwt.claims', true)::json ->> 'sub', '')::uuid
+  select nullif(nullif(current_setting('request.jwt.claims', true), '')::json ->> 'sub', '')::uuid
 $$;
 grant execute on function auth.uid() to public;
 

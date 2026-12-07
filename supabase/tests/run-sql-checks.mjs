@@ -17,14 +17,14 @@ const read = (file) => readFileSync(join(dir, file), "utf8");
 // Order matters: each file uses tables or functions from the ones before it.
 const SCHEMA_ORDER = [
   "profile.sql", "rooms.sql", "requests.sql", "joins.sql", "tally.sql",
-  "expiry.sql", "live_updates.sql", "delete_account.sql", "verify_osu_email.sql", "push_tokens.sql", "notification_settings.sql", "pushes.sql", "heartbeat.sql",
+  "expiry.sql", "live_updates.sql", "delete_account.sql", "verify_osu_email.sql", "push_tokens.sql", "notification_settings.sql", "pushes.sql", "heartbeat.sql", "post_cooldown.sql",
 ];
-// notification_settings.sql, pushes.sql and heartbeat.sql are schema files, not migrations; they're
+// notification_settings.sql, pushes.sql, heartbeat.sql and post_cooldown.sql are schema files, not migrations; they're
 // re-run here only to prove they're safe to run again (the live project runs the first two again
-// for #51, and heartbeat.sql once to add it).
+// for #51, and the last two once each to add them).
 const MIGRATIONS = ["hardening_2026_11_23.sql", "handover_2026_11_28.sql", "request_pushes_2026_11_29.sql",
-  "notification_settings.sql", "pushes.sql", "invite_list_2026_12_04.sql", "heartbeat.sql", "cancel_cooldown_2026_12_06.sql"];
-const CHECKS = ["security_checks.sql", "expiry_checks.sql", "delete_account_checks.sql", "live_updates_checks.sql", "overnight_checks.sql", "handover_checks.sql", "push_tokens_checks.sql", "push_checks.sql", "request_pushes_checks.sql", "notification_settings_checks.sql", "notification_switch_pushes_checks.sql", "invite_checks.sql", "heartbeat_checks.sql", "cancel_cooldown_checks.sql"];
+  "notification_settings.sql", "pushes.sql", "invite_list_2026_12_04.sql", "heartbeat.sql", "post_cooldown.sql"];
+const CHECKS = ["security_checks.sql", "expiry_checks.sql", "delete_account_checks.sql", "live_updates_checks.sql", "overnight_checks.sql", "handover_checks.sql", "push_tokens_checks.sql", "push_checks.sql", "request_pushes_checks.sql", "notification_settings_checks.sql", "notification_switch_pushes_checks.sql", "invite_checks.sql", "heartbeat_checks.sql", "post_cooldown_checks.sql"];
 
 async function run(db, label, file) {
   try {

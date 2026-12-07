@@ -89,9 +89,6 @@ select pg_temp.check('6 n3 turns the master back on', 'ok:1', pg_temp.set_switch
 select pg_temp.reset_mark();
 select pg_temp.check('7 n4 posts', 'ok:1', pg_temp.post_as('n4'));
 select pg_temp.check('8 both told again (n1 is in a request)', 'n2:new_request,n3:new_request', pg_temp.got());
--- These requests count as posted 5 minutes ago, so the 2-minute Cancel cooldown (#67) doesn't
--- apply here; it has its own checks in cancel_cooldown_checks.sql.
-update public.requests set posted_at = now() - interval '5 minutes';
 select pg_temp.check('8b n4 cancels', 'ok:1', pg_temp.leave_as('n4'));
 
 -- ---------- 2. Someone joins ----------
@@ -142,10 +139,10 @@ select pg_temp.check('31 NEGATIVE: with the master off, even "now yours" isn''t 
 -- ---------- 5. A missing row means the defaults ----------
 -- Every user has a row (created with the profile), but if one were ever missing, the user gets
 -- pushes as a new user would rather than none.
-update public.requests set posted_at = now() - interval '5 minutes'; -- past the Cancel cooldown (#67)
 select pg_temp.check('32 n4 cancels', 'ok:1', pg_temp.leave_as('n4'));
 delete from public.notification_settings where owner = pg_temp.u('n3');
 select pg_temp.reset_mark();
+delete from public.post_cooldowns; -- posting again in the same run: skip the 2-minute post cooldown (#67; own checks in post_cooldown_checks.sql)
 select pg_temp.check('33 n1 posts', 'ok:1', pg_temp.post_as('n1'));
 select pg_temp.check('34 n3 (no row) is told; n4 (master off) isn''t; n2 is', 'n2:new_request,n3:new_request', pg_temp.got());
 
