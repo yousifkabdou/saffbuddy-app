@@ -3,7 +3,7 @@ import { describe, expect, it } from "@jest/globals";
 import { readFileSync } from "fs";
 import { join } from "path";
 import {
-  CANCEL_COOLDOWN_MINUTES, EXPIRY_MINUTES, JOIN_GRACE_MINUTES, SERVER_DELETE_MINUTES, START_OFFSETS,
+  EXPIRY_MINUTES, JOIN_GRACE_MINUTES, POST_COOLDOWN_MINUTES, SERVER_DELETE_MINUTES, START_OFFSETS,
 } from "@/lib/requestTime";
 
 // The app's time rules mirror intervals written in the SQL. Comments alone kept them in step;
@@ -27,9 +27,10 @@ describe("app time constants match the SQL", () => {
     expect(cutoffs.every((m) => m === JOIN_GRACE_MINUTES)).toBe(true);
   });
 
-  it("the Cancel cooldown (#67) uses CANCEL_COOLDOWN_MINUTES", () => {
-    const cooldowns = minutesIn(joins, /posted_at > now\(\) - interval '(\d+) minutes'/g);
-    expect(cooldowns).toEqual([CANCEL_COOLDOWN_MINUTES]);
+  it("the post cooldown (#67) uses POST_COOLDOWN_MINUTES, in the rule and in its message", () => {
+    const cooldown = sql("post_cooldown.sql");
+    expect(minutesIn(cooldown, /now\(\) \+ interval '(\d+) minutes'/g)).toEqual([POST_COOLDOWN_MINUTES]);
+    expect(minutesIn(cooldown, /request again (\d+) minutes after/g)).toEqual([POST_COOLDOWN_MINUTES]); // the error message
   });
 
   it("the expiry job deletes at SERVER_DELETE_MINUTES, after the app hides requests", () => {

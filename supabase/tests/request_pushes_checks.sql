@@ -159,15 +159,13 @@ select pg_temp.check('19 handed to m3, who is now alone: the alone variant', 'm3
 select pg_temp.check('20 the copy',
   'now_yours_alone=This request is now yours|The original requester left. InshaAllah others join.', pg_temp.copy());
 select pg_temp.reset_mark();
--- These requests count as posted 5 minutes ago, so the 2-minute Cancel cooldown (#67) doesn't
--- apply here; it has its own checks in cancel_cooldown_checks.sql.
-update public.requests set posted_at = now() - interval '5 minutes';
 select pg_temp.check('21 m3 cancels (alone)', 'ok:1', pg_temp.leave_as('m3'));
 select pg_temp.check('22 NEGATIVE: a cancel sends nothing', 'none', pg_temp.got());
 
 -- ---------- 4. Join/leave loops can't flood the requester ----------
 -- A leave is announced only if the join before it was. #54 mutes a rejoin within a minute of
 -- the last "joined" push; without this, each loop would still send a "left" push.
+delete from public.post_cooldowns; -- posting again in the same run: skip the 2-minute post cooldown (#67; own checks in post_cooldown_checks.sql)
 select pg_temp.check('23 m1 posts again', 'ok:1', pg_temp.post_as('m1'));
 select pg_temp.check('24 m2 joins', 'ok:1', pg_temp.join_as('m2', 'm1'));
 select pg_temp.reset_mark();
@@ -233,6 +231,7 @@ select pg_temp.check('49 NEGATIVE: expiry (and its cascade to joiners) sends not
 
 -- ---------- 7. Gender separation ----------
 select pg_temp.reset_mark();
+delete from public.post_cooldowns; -- posting again in the same run: skip the 2-minute post cooldown (#67; own checks in post_cooldown_checks.sql)
 select pg_temp.check('50 w1 posts', 'ok:1', pg_temp.post_as('w1'));
 select pg_temp.check('51 only the other Woman hears of it; NEGATIVE: no Man does', 'w2:new_request', pg_temp.got());
 select pg_temp.reset_mark();
@@ -242,6 +241,7 @@ select pg_temp.check('54 NEGATIVE: only w1 hears of it, no Man', 'w1:joined,w1:l
 
 -- Even if a Woman were somehow in a Men's request (inserted as admin: the join policy refuses it),
 -- no leave or handover push reaches her, and she isn't counted when choosing the alone variant.
+delete from public.post_cooldowns; -- posting again in the same run: skip the 2-minute post cooldown (#67; own checks in post_cooldown_checks.sql)
 select pg_temp.check('55 m1 posts again', 'ok:1', pg_temp.post_as('m1'));
 select pg_temp.check('56 m4 joins m1', 'ok:1', pg_temp.join_as('m4', 'm1'));
 insert into public.joiners (member, request_id, joined_at) values (pg_temp.u('w2'), pg_temp.req('m1'), now() - interval '1 minute');

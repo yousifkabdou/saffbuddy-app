@@ -163,17 +163,13 @@ for each row execute function public.one_role_on_join();
      requester alone        -> cancel: the request is deleted
      joiner                 -> leave: their join row is deleted
    Returns 'handed_over', 'cancelled', 'left', 'too_late' (past the join cutoff, nothing changed),
-   'too_soon' (a cancel within 2 minutes of posting, nothing changed), or null (not in a request).
+   or null (not in a request).
    A leave or handover also queues the "left" / "now yours" pushes (push_on_leave and
    push_on_handover in pushes.sql; they never fail the leave). A cancel tells nobody: nobody's left.
 
    enforce_cutoff: the app's Leave/Cancel refuse after start + 2 min, like the join cutoff. Account
    deletion passes false: the user is going either way, and handing over keeps the congregation
    (and its tally count, docs/adr/0001) instead of the cascade deleting it.
-   It also turns on the Cancel cooldown (#67): a cancel (requester alone) is refused until 2 minutes
-   after posting. Every new request pushes everyone of that gender, and cancelling is what lets a
-   user post again, so without it a post/cancel loop could send those pushes as fast as it runs.
-   A handover or a joiner leaving deletes no request, so they're never held back.
 
    Clients can't call this one (it takes any user id); they call leave_request() below.
 
@@ -224,11 +220,6 @@ begin
       end if;
       -- They left while we waited for their lock: try the next earliest.
     end loop;
-    -- Nobody to hand over to, so this is a cancel. posted_at is the original post time, so after a
-    -- handover the new holder waits out the rest of the same 2 minutes.
-    if enforce_cutoff and mine.posted_at > now() - interval '2 minutes' then
-      return 'too_soon';
-    end if;
     delete from public.requests where id = mine.id;
     return 'cancelled';
   end if;

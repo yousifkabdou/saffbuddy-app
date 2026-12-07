@@ -12,10 +12,10 @@ export const START_OFFSETS = [5, 10, 15, 30, 45];
 // Must match the interval in the joiners insert policy and both delete policies (supabase/).
 export const JOIN_GRACE_MINUTES = 2;
 
-// A requester alone can't cancel until this many minutes after posting (#67): every new request
-// pushes everyone of that gender, so instant cancels would let a post/cancel loop flood them.
-// Must match leave_request_as() in supabase/joins.sql (sqlConstants.test.ts checks).
-export const CANCEL_COOLDOWN_MINUTES = 2;
+// A user can post at most one request every this many minutes (#67): every new request pushes
+// everyone of that gender, so a post/cancel loop could otherwise flood them.
+// Must match supabase/post_cooldown.sql (sqlConstants.test.ts checks).
+export const POST_COOLDOWN_MINUTES = 2;
 
 // A request disappears this many minutes after its start time.
 export const EXPIRY_MINUTES = 8;

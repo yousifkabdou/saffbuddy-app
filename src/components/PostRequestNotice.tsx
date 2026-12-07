@@ -1,5 +1,5 @@
 import { Text } from "@/components/AppText";
-import { CANCEL_COOLDOWN_MINUTES } from "@/lib/requestTime";
+import { POST_COOLDOWN_MINUTES } from "@/lib/requestTime";
 import { colors } from "@/theme";
 import { useEffect, useState } from "react";
 import { Modal, Pressable, StyleSheet, View } from "react-native";
@@ -7,8 +7,9 @@ import { Modal, Pressable, StyleSheet, View } from "react-native";
 // How long the notice stays up before either button works, so it gets read rather than tapped away.
 const WAIT_SECONDS = 3;
 
-// Shown after picking a time and before the request is posted: once posted, it can't be cancelled
-// for CANCEL_COOLDOWN_MINUTES (#67), and nobody should find that out by being refused.
+// Shown after picking a time and before the request is posted: a user can post at most one request
+// every POST_COOLDOWN_MINUTES (#67), so cancelling this one may mean a wait before the next, and
+// nobody should find that out by being refused.
 // The parent renders it only while a post is pending, so every time it appears it's a fresh
 // component and the countdown starts again from WAIT_SECONDS.
 export default function PostRequestNotice({ busy, onRequest, onBack }: {
@@ -36,7 +37,7 @@ export default function PostRequestNotice({ busy, onRequest, onBack }: {
         <View style={styles.card} accessibilityViewIsModal>
           <Text style={styles.title}>Heads up</Text>
           <Text style={styles.body}>
-            Once you request, you can&apos;t cancel it for {CANCEL_COOLDOWN_MINUTES} minutes.
+            If you cancel, you can&apos;t request again until {POST_COOLDOWN_MINUTES} minutes after this one.
           </Text>
           <View style={styles.buttons}>
             <Pressable
