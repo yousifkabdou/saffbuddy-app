@@ -50,4 +50,13 @@ describe("signOutThisPhone", () => {
     await signOutThisPhone(auth);
     expect(listenerCount()).toBe(0);
   });
+
+  // e.g. the phone's storage failing while auth-js removes the login. The setup screen catches
+  // the error and shows a message, so it must reach the caller, and the listener must not leak.
+  it("passes on an unexpected failure and still stops listening", async () => {
+    const { auth, listenerCount } = fakeAuth({ clears: false, error: null });
+    auth.signOut = async () => { throw new Error("storage unavailable"); };
+    await expect(signOutThisPhone(auth)).rejects.toThrow("storage unavailable");
+    expect(listenerCount()).toBe(0);
+  });
 });
