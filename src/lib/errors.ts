@@ -1,4 +1,4 @@
-import { CANCEL_COOLDOWN_MINUTES } from "@/lib/requestTime";
+import { POST_COOLDOWN_MINUTES } from "@/lib/requestTime";
 
 // Turns a failed Supabase call into a message the user can act on.
 // The database (RLS + constraints) is what refuses actions, so the error code is all the app
@@ -33,13 +33,9 @@ export const ALREADY_STARTED_ERROR: AppError = { code: ALREADY_STARTED, message:
 export const HANDED_OVER = "HANDED_OVER";
 export const HANDED_OVER_ERROR: AppError = { code: HANDED_OVER, message: "handed over instead of cancelled" };
 
-// Sent by the server, not made up by the app: leave_request() returns 'too_soon' when a requester
-// alone cancels within 2 minutes of posting (#67, supabase/joins.sql). Nothing changed.
-export const TOO_SOON = "TOO_SOON";
-export const TOO_SOON_ERROR: AppError = { code: TOO_SOON, message: "cancel within 2 minutes of posting" };
-// Worded for anyone holding the request: after a handover the new holder waits out the same
-// minutes, though they didn't post it.
-const TOO_SOON_MESSAGE = `A request can't be cancelled in its first ${CANCEL_COOLDOWN_MINUTES} minutes, since others were just notified. Try again in a moment.`;
+// Our own code, raised by check_post_cooldown() (supabase/post_cooldown.sql) when a user posts
+// again within POST_COOLDOWN_MINUTES of their last request (#67).
+export const POST_TOO_SOON = "SB429";
 
 const ALREADY_STARTED_MESSAGE ="It's already started. Tap Done when you've prayed.";
 
@@ -60,6 +56,7 @@ export function actionErrorMessage(action: RequestAction, error: AppError): stri
       if (error.code === UNIQUE_VIOLATION) return "You already have a request. Cancel it to post a new one.";
       if (error.code === RLS_REFUSED) return "Couldn't post your request. You may already be in another request.";
       if (error.code === CHECK_VIOLATION) return "You're already in another request. Leave it to post one.";
+      if (error.code === POST_TOO_SOON) return `You can request again ${POST_COOLDOWN_MINUTES} minutes after your last request.`;
       return "Couldn't post your request. Try again.";
     case "join":
       if (error.code === UNIQUE_VIOLATION) return "You're already in a request. Leave it to join this one.";
@@ -69,14 +66,11 @@ export function actionErrorMessage(action: RequestAction, error: AppError): stri
       return "Couldn't join. Try again.";
     case "leave":
       if (error.code === ALREADY_STARTED) return ALREADY_STARTED_MESSAGE;
-      // The button said Leave, but everyone else left just before the tap, so it was a cancel.
-      if (error.code === TOO_SOON) return TOO_SOON_MESSAGE;
       // Zero rows: already gone, or (since the database refuses late Leaves) it just started.
       if (error.code === NOTHING_DELETED) return "Couldn't leave. It may have already started or ended.";
       return "Couldn't leave the request. Try again.";
     case "cancel":
       if (error.code === ALREADY_STARTED) return ALREADY_STARTED_MESSAGE;
-      if (error.code === TOO_SOON) return TOO_SOON_MESSAGE;
       if (error.code === NOTHING_DELETED) return "Couldn't cancel. Your request may have already started or ended.";
       if (error.code === HANDED_OVER) return "Someone joined just before you cancelled, so your request was handed over to them.";
       return "Couldn't cancel your request. Try again.";

@@ -1,5 +1,5 @@
 import { PrayerRequest } from "@/data/request";
-import { ALREADY_STARTED_ERROR, AppError, HANDED_OVER_ERROR, NOTHING_DELETED_ERROR, TOO_SOON_ERROR } from "@/lib/errors";
+import { ALREADY_STARTED_ERROR, AppError, HANDED_OVER_ERROR, NOTHING_DELETED_ERROR } from "@/lib/errors";
 import { isExpired, isInProgress } from "@/lib/requestTime";
 
 // What the user is "in" right now, worked out from the loaded data and the clock.
@@ -44,13 +44,12 @@ export function leaveKind(isRequester: boolean, joiners: number): LeaveKind {
 }
 
 // What leave_request() (supabase/joins.sql) answered for Leave/Cancel.
-export type LeaveResult = "left" | "cancelled" | "handed_over" | "too_late" | "too_soon" | null;
+export type LeaveResult = "left" | "cancelled" | "handed_over" | "too_late" | null;
 
 // What the app does with that answer: whether the user is out of the request now, and what to tell them.
 //   left / cancelled / handed_over: they're out. A handover after tapping Cancel gets a note: the
 //     button said Cancel (nobody had shown up on this phone yet), but someone had just joined.
 //   too_late: past the join cutoff; the server's clock decided, not the phone's. Still in it.
-//   too_soon: a cancel within 2 minutes of posting (#67). Still in it.
 //   null: they weren't in a request any more (cancelled or expired meanwhile).
 export function leaveOutcome(result: LeaveResult, action: LeaveKind): { out: boolean; error: AppError | null } {
   switch (result) {
@@ -61,8 +60,6 @@ export function leaveOutcome(result: LeaveResult, action: LeaveKind): { out: boo
       return { out: true, error: action === "cancel" ? HANDED_OVER_ERROR : null };
     case "too_late":
       return { out: false, error: ALREADY_STARTED_ERROR };
-    case "too_soon":
-      return { out: false, error: TOO_SOON_ERROR };
     default:
       return { out: false, error: NOTHING_DELETED_ERROR };
   }
