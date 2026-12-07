@@ -201,9 +201,9 @@ function RequestRow({ request }: { request: PrayerRequest }) {
     // handleJoin shows an alert instead if the user is already in a request. That check needs
     // joins loaded, so until then Join is greyed out, as on the map (otherwise a user already in
     // this request could see Join on it and get "You're already in a request").
-    const joinOff = busy || !loaded;
+    const joinDisabled = busy || !loaded;
     action = (
-      <Pressable style={[styles.actionButton, joinOff && styles.busyButton]} disabled={joinOff} onPress={() => handleJoin(request.id)}>
+      <Pressable style={[styles.actionButton, joinDisabled && styles.busyButton]} disabled={joinDisabled} onPress={() => handleJoin(request.id)}>
         <Text style={styles.actionText}>Join</Text>
       </Pressable>
     );

@@ -3,11 +3,16 @@
 // This file lives outside src/app on purpose: Expo Router turns every file in src/app into a route.
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import Requests from "@/app/(tabs)/requests";
+import type { useSharedRequests } from "@/context/RequestsContext";
+import type { Room } from "@/data/room";
 import { act } from "react";
 import { createRoot, type TestInstance } from "test-renderer";
 
+// Typed like the real context, so typecheck flags this fake if the context's shape changes.
+type Shared = Partial<ReturnType<typeof useSharedRequests>>;
+
 const mockHandleJoin = jest.fn();
-let mockShared: Record<string, unknown> = {};
+let mockShared: Shared = {};
 jest.mock("@/context/RequestsContext", () => ({ useSharedRequests: () => mockShared }));
 jest.mock("expo-router", () => ({
   useFocusEffect: () => {},
@@ -19,15 +24,18 @@ jest.mock("@/components/TitlePill", () => ({ __esModule: true, default: () => nu
 jest.mock("@expo/vector-icons/Ionicons", () => () => null);
 
 const NOW = Date.UTC(2026, 11, 7, 12, 0);
-const room = { id: "room-1", building: "Thompson Library", floor: "Floor 2", room_num: "201" };
+const room: Room = {
+  id: "room-1", building: "Thompson Library", is_open: true, floor: "Floor 2", room_num: "201",
+  latitude: 40.0, longitude: -83.0, gender: null,
+};
 // Someone else's request, an hour away: the row offers Join.
 const request = { id: "req-1", room_id: "room-1", start_time: new Date(NOW + 60 * 60 * 1000).toISOString() };
 
-function sharedState(overrides: Record<string, unknown>) {
+function sharedState(overrides: Shared): Shared {
   return {
     rooms: [room], requests: [request], now: NOW, loaded: true, gender: "Men",
     counts: {}, myRequestId: null, myJoinedId: null, doneId: null, busy: false, leaveAction: "cancel",
-    markDone: () => {}, handleJoin: mockHandleJoin, leaveRequest: () => {},
+    markDone: () => {}, handleJoin: mockHandleJoin, leaveRequest: async () => {},
     setOpenRoomId: () => {}, focusRoomId: null, setFocusRoomId: () => {},
     activeRequestRow: undefined, activeJoinedRow: undefined,
     ...overrides,
