@@ -27,6 +27,13 @@ const MIGRATIONS = ["hardening_2026_11_23.sql", "handover_2026_11_28.sql", "requ
   "undo_cancel_cooldown_2026_12_06.sql", "post_cooldown.sql"];
 const CHECKS = ["security_checks.sql", "expiry_checks.sql", "delete_account_checks.sql", "live_updates_checks.sql", "overnight_checks.sql", "handover_checks.sql", "push_tokens_checks.sql", "push_checks.sql", "request_pushes_checks.sql", "notification_settings_checks.sql", "notification_switch_pushes_checks.sql", "invite_checks.sql", "heartbeat_checks.sql", "post_cooldown_checks.sql"];
 
+// Merged but not yet run on the live project, each with the check file that only works once it
+// is. The other checks also run on a database without these files, the way live is now: the
+// check files get run in the SQL Editor there in between, and must work (#67: handover_checks
+// broke live because it used post_cooldowns before post_cooldown.sql had been run).
+// Take a file out of here once it's been run live.
+const NOT_YET_LIVE = { "post_cooldown.sql": "post_cooldown_checks.sql" };
+
 async function run(db, label, file) {
   try {
     await db.exec(read(file));
@@ -39,14 +46,25 @@ async function run(db, label, file) {
   }
 }
 
-const db = new PGlite();
-let ok = await run(db, "stub  ", "tests/local/supabase_stub.sql");
-for (const f of SCHEMA_ORDER) ok = ok && (await run(db, "schema", f));
-for (const f of MIGRATIONS) ok = ok && (await run(db, "rerun ", f));
-if (ok) {
-  // Every check file runs even if an earlier one failed, so one run shows all failures.
-  for (const f of CHECKS) ok = (await run(db, "check ", `tests/${f}`)) && ok;
+// Builds a fresh database without the files in `skip`, then runs every check file except `skipChecks`.
+async function build(title, skip, skipChecks) {
+  console.log(title);
+  const db = new PGlite();
+  let ok = await run(db, "stub  ", "tests/local/supabase_stub.sql");
+  for (const f of SCHEMA_ORDER.filter((f) => !skip.includes(f))) ok = ok && (await run(db, "schema", f));
+  for (const f of MIGRATIONS.filter((f) => !skip.includes(f))) ok = ok && (await run(db, "rerun ", f));
+  if (ok) {
+    // Every check file runs even if an earlier one failed, so one run shows all failures.
+    for (const f of CHECKS.filter((f) => !skipChecks.includes(f))) ok = (await run(db, "check ", `tests/${f}`)) && ok;
+  }
+  await db.close();
+  return ok;
 }
-await db.close();
+
+let ok = await build("All schema files:", [], []);
+if (Object.keys(NOT_YET_LIVE).length > 0) {
+  ok = (await build(`As live is now (without ${Object.keys(NOT_YET_LIVE).join(", ")}):`,
+    Object.keys(NOT_YET_LIVE), Object.values(NOT_YET_LIVE))) && ok;
+}
 console.log(ok ? "SQL checks passed" : "SQL checks FAILED");
 process.exit(ok ? 0 : 1);

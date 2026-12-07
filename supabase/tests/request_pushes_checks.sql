@@ -85,6 +85,16 @@ create temp table results (test text, expected text, actual text);
 create function pg_temp.check(test text, expected text, actual text) returns void language sql as $$
   insert into results values (test, expected, coalesce(actual, 'null'))
 $$;
+-- Lets a test user post again in the same run, skipping the 2-minute post cooldown (#67; its own
+-- checks are in post_cooldown_checks.sql). Does nothing where supabase/post_cooldown.sql hasn't
+-- been run yet (no post_cooldowns table), so this file works on the live project before and after.
+-- execute: a plain delete would fail on the missing table even when skipped.
+create function pg_temp.skip_post_cooldowns() returns void language plpgsql as $$
+begin
+  if to_regclass('public.post_cooldowns') is not null then
+    execute 'delete from public.post_cooldowns';
+  end if;
+end $$;
 grant insert on results to authenticated;
 
 -- ---------- 1. New request ----------
@@ -165,7 +175,7 @@ select pg_temp.check('22 NEGATIVE: a cancel sends nothing', 'none', pg_temp.got(
 -- ---------- 4. Join/leave loops can't flood the requester ----------
 -- A leave is announced only if the join before it was. #54 mutes a rejoin within a minute of
 -- the last "joined" push; without this, each loop would still send a "left" push.
-delete from public.post_cooldowns; -- posting again in the same run: skip the 2-minute post cooldown (#67; own checks in post_cooldown_checks.sql)
+select pg_temp.skip_post_cooldowns();
 select pg_temp.check('23 m1 posts again', 'ok:1', pg_temp.post_as('m1'));
 select pg_temp.check('24 m2 joins', 'ok:1', pg_temp.join_as('m2', 'm1'));
 select pg_temp.reset_mark();
@@ -231,7 +241,7 @@ select pg_temp.check('49 NEGATIVE: expiry (and its cascade to joiners) sends not
 
 -- ---------- 7. Gender separation ----------
 select pg_temp.reset_mark();
-delete from public.post_cooldowns; -- posting again in the same run: skip the 2-minute post cooldown (#67; own checks in post_cooldown_checks.sql)
+select pg_temp.skip_post_cooldowns();
 select pg_temp.check('50 w1 posts', 'ok:1', pg_temp.post_as('w1'));
 select pg_temp.check('51 only the other Woman hears of it; NEGATIVE: no Man does', 'w2:new_request', pg_temp.got());
 select pg_temp.reset_mark();
@@ -241,7 +251,7 @@ select pg_temp.check('54 NEGATIVE: only w1 hears of it, no Man', 'w1:joined,w1:l
 
 -- Even if a Woman were somehow in a Men's request (inserted as admin: the join policy refuses it),
 -- no leave or handover push reaches her, and she isn't counted when choosing the alone variant.
-delete from public.post_cooldowns; -- posting again in the same run: skip the 2-minute post cooldown (#67; own checks in post_cooldown_checks.sql)
+select pg_temp.skip_post_cooldowns();
 select pg_temp.check('55 m1 posts again', 'ok:1', pg_temp.post_as('m1'));
 select pg_temp.check('56 m4 joins m1', 'ok:1', pg_temp.join_as('m4', 'm1'));
 insert into public.joiners (member, request_id, joined_at) values (pg_temp.u('w2'), pg_temp.req('m1'), now() - interval '1 minute');

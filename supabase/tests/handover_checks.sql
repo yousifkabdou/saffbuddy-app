@@ -52,6 +52,16 @@ create temp table results (test text, expected text, actual text);
 create function pg_temp.check(test text, expected text, actual text) returns void language sql as $$
   insert into results values (test, expected, coalesce(actual, 'null'))
 $$;
+-- Lets a test user post again in the same run, skipping the 2-minute post cooldown (#67; its own
+-- checks are in post_cooldown_checks.sql). Does nothing where supabase/post_cooldown.sql hasn't
+-- been run yet (no post_cooldowns table), so this file works on the live project before and after.
+-- execute: a plain delete would fail on the missing table even when skipped.
+create function pg_temp.skip_post_cooldowns() returns void language plpgsql as $$
+begin
+  if to_regclass('public.post_cooldowns') is not null then
+    execute 'delete from public.post_cooldowns';
+  end if;
+end $$;
 
 create function pg_temp.u(name text) returns uuid language sql immutable as $$
   select ('00000000-0000-0000-0000-0000000001' || case when name = 'g1' then 'f1' else '0' || substr(name, 2) end)::uuid
@@ -147,7 +157,7 @@ select pg_temp.check('H9 NEGATIVE: the handover did not ping the Women channel',
 select pg_temp.check('H10 the new requester is still one role only: cannot join another request', 'error',
   pg_temp.attempt(pg_temp.u('h2'), format('insert into public.joiners (member, request_id) values (%L, %L)',
     pg_temp.u('h2'), pg_temp.post(pg_temp.u('h7'), interval '20 minutes'))));
-delete from public.post_cooldowns; -- posting again in the same run: skip the 2-minute post cooldown (#67; own checks in post_cooldown_checks.sql)
+select pg_temp.skip_post_cooldowns();
 select pg_temp.check('H11 the old requester is free again: can post a new request (2-minute post cooldown aside, see post_cooldown_checks.sql)', 'ok:1',
   pg_temp.attempt(pg_temp.u('h1'), format('select public.post_request(%L, 15)', pg_temp.room())));
 
@@ -165,7 +175,7 @@ select pg_temp.value_as(pg_temp.u('h7'), 'select public.leave_request()');
 
 /* ---------- Several joiners: the earliest takes over, the others stay ----------
    h1's request; joined in the order h4 (earliest), h3, h2 (latest). */
-delete from public.post_cooldowns; -- posting again in the same run: skip the 2-minute post cooldown (#67; own checks in post_cooldown_checks.sql)
+select pg_temp.skip_post_cooldowns();
 update ids set r1 = pg_temp.post(pg_temp.u('h1'), interval '10 minutes');
 select pg_temp.join_at(pg_temp.u('h2'), (select r1 from ids), now() - interval '1 minute');
 select pg_temp.join_at(pg_temp.u('h3'), (select r1 from ids), now() - interval '2 minutes');
@@ -195,7 +205,7 @@ select pg_temp.check('S8b ...and the request is gone', '0',
   (select count(*) from public.requests where id = (select r1 from ids))::text);
 
 -- A tie on joined_at is broken by user id, so the result never depends on row order.
-delete from public.post_cooldowns; -- posting again in the same run: skip the 2-minute post cooldown (#67; own checks in post_cooldown_checks.sql)
+select pg_temp.skip_post_cooldowns();
 update ids set r1 = pg_temp.post(pg_temp.u('h1'), interval '10 minutes');
 select pg_temp.join_at(pg_temp.u('h5'), (select r1 from ids), now() - interval '1 minute');
 select pg_temp.join_at(pg_temp.u('h2'), (select r1 from ids), now() - interval '1 minute');
@@ -209,7 +219,7 @@ select pg_temp.value_as(pg_temp.u('h2'), 'select public.leave_request()');
 
 /* ---------- The join cutoff still applies ---------- */
 -- h1's request started 3 minutes ago (past start + 2 min), h2 and h3 joined.
-delete from public.post_cooldowns; -- posting again in the same run: skip the 2-minute post cooldown (#67; own checks in post_cooldown_checks.sql)
+select pg_temp.skip_post_cooldowns();
 update ids set r1 = pg_temp.post(pg_temp.u('h1'), interval '-3 minutes');
 select pg_temp.join_at(pg_temp.u('h2'), (select r1 from ids), now() - interval '5 minutes');
 select pg_temp.join_at(pg_temp.u('h3'), (select r1 from ids), now() - interval '4 minutes');
