@@ -2,6 +2,7 @@ import CampusIcon from "@/components/CampusIcon";
 import MarkerPin, { MarkerDot } from "@/components/MarkerPin";
 import { colors } from "@/theme";
 import PrayerCountdown from "@/components/PrayerCountdown";
+import PostRequestNotice from "@/components/PostRequestNotice";
 import { useSharedRequests } from "@/context/RequestsContext";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { PrayerRequest } from "@/data/request";
@@ -57,6 +58,9 @@ export default function Index() {
   } = useSharedRequests();
   const router = useRouter();
   const [panelMode, setPanelMode] = useState<"buttons" | "picker" | "leave">("buttons");
+  // A time picked but not posted yet: the "can't cancel for 2 minutes" notice is showing (#67).
+  // Holds the room too, so the post goes to the room the time was picked for.
+  const [pendingPost, setPendingPost] = useState<{ roomId: string; minutes: number } | null>(null);
   // Location (docs/adr/0002): the map draws the blue dot. The latest position is kept in a ref,
   // in memory only, so the recenter button can move the map. Never put it in state/context,
   // log it, or send it anywhere.
@@ -156,12 +160,14 @@ export default function Index() {
   // Open a room's panel with the picker and confirm closed, so they don't carry over from the last room.
   const openPanel = (room: Room) => {
     setPanelMode("buttons");
+    setPendingPost(null); // e.g. a notification tap opened another room while the notice was up
     setSelectedRoom(room);
   };
 
   // Close the panel and deselect the marker right away. Otherwise Apple Maps keeps
   // it selected for ~1s and ignores taps on it, so it can't be reopened.
   const closePanel = () => {
+    setPendingPost(null);
     if (selectedRoom) {
       markerRefs.current[selectedRoom.id]?.hideCallout();
     }
@@ -332,7 +338,7 @@ export default function Index() {
         <View style={styles.actions}>
           <Text style={styles.whenText}>When?</Text>
           {START_OFFSETS.map((minutes) => (
-            <Pressable key={minutes} style={styles.timeButton} disabled={busy} onPress={() => { setPanelMode("buttons"); postRequest(selectedRoom.id, minutes); }}>
+            <Pressable key={minutes} style={styles.timeButton} disabled={busy} onPress={() => setPendingPost({ roomId: selectedRoom.id, minutes })}>
               <Text style={styles.timeText}>{minutes}</Text>
               <Text style={styles.timeUnit} numberOfLines={1} adjustsFontSizeToFit>min</Text>
             </Pressable>
@@ -418,6 +424,16 @@ export default function Index() {
           <Text style={styles.requestsLink}>Start another request</Text>
         </Pressable>}
       </View>}
+      {/* Request posts and closes the picker; Back returns to the picker to choose another time. */}
+      {pendingPost &&
+      <PostRequestNotice
+        busy={busy}
+        onRequest={() => {
+          setPendingPost(null);
+          setPanelMode("buttons");
+          postRequest(pendingPost.roomId, pendingPost.minutes);
+        }}
+        onBack={() => setPendingPost(null)} />}
     </View>
   );
 }
