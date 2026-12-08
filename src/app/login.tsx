@@ -85,7 +85,22 @@ export default function Login(){
       return
     }
     setSentTo(address);
+    // A new code replaces the old one, so an old "wrong or expired code" error and the code
+    // typed for it no longer apply.
+    setVerifyError("");
+    setCode("");
     startCooldown(RESEND_COOLDOWN_SECONDS);
+}
+
+// Typing in the email box. Before a code is sent (the box is only editable then), a running
+// cooldown can only have come from a "wait N seconds" error for the address that was typed.
+// That wait is per address, so editing the email ends it, along with its now-stale message.
+const handleEmailChange = (text: string) => {
+  setEmail(text);
+  if (cooldownUntil !== null) {
+    setCooldownUntil(null);
+    setEmailError("");
+  }
 }
 
 // Back to step one: unlock the email (keeping what was typed, to fix a typo) and drop the code step.
@@ -160,7 +175,7 @@ const handleVerify = async() => {
                   <Text style={styles.changeText}>Change</Text>
                 </Pressable>
               </View>
-            : <TextInput style={styles.input} value={email} onChangeText={setEmail}
+            : <TextInput style={styles.input} value={email} onChangeText={handleEmailChange}
               placeholder="name.#@osu.edu" placeholderTextColor={colors.greyLight}
               keyboardType="email-address"
               autoCapitalize="none" />}
