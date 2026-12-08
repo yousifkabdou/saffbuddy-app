@@ -150,7 +150,7 @@ function RoomSection({ group, open, onToggle, onOpenOnMap, onLayout }: {
 function RequestRow({ request }: { request: PrayerRequest }) {
   const {
     now, gender, counts, myRequestId, myJoinedId, doneId, markDone,
-    handleJoin, leaveAction, leaveRequest, busy,
+    handleJoin, leaveAction, leaveRequest, busy, loaded,
   } = useSharedRequests();
 
   const isMine = request.id === myRequestId;
@@ -198,9 +198,12 @@ function RequestRow({ request }: { request: PrayerRequest }) {
     // Past the join cutoff nobody can join (the joiners insert policy refuses it too).
     action = <Text style={styles.inProgressText}>In progress</Text>;
   } else {
-    // handleJoin shows an alert instead if the user is already in a request.
+    // handleJoin shows an alert instead if the user is already in a request. That check needs
+    // joins loaded, so until then Join is greyed out, as on the map (otherwise a user already in
+    // this request could see Join on it and get "You're already in a request").
+    const joinDisabled = busy || !loaded;
     action = (
-      <Pressable style={[styles.actionButton, busy && styles.busyButton]} disabled={busy} onPress={() => handleJoin(request.id)}>
+      <Pressable style={[styles.actionButton, joinDisabled && styles.busyButton]} disabled={joinDisabled} onPress={() => handleJoin(request.id)}>
         <Text style={styles.actionText}>Join</Text>
       </Pressable>
     );
