@@ -2,6 +2,7 @@ import { normalizeName, validateName } from "@/lib/name";
 import { isOffline } from "@/lib/network";
 import { NO_CONNECTION } from "@/lib/errors";
 import { sessionCheck, setupOutcome } from "@/lib/setupOutcome";
+import { signOutThisPhone } from "@/lib/signOutThisPhone";
 import { supabase } from "@/lib/supabase";
 import { colors } from "@/theme";
 import { router } from "expo-router";
@@ -28,9 +29,12 @@ export default function Setup(){
     // True while the save is on its way: the button shows a spinner and ignores taps, so a slow
     // network can't send the insert two or three times.
     const [saving, setSaving] = useState(false);
+    // True while signing out. Save and Sign out each block the other, so a sign-out can't
+    // race the profile insert (or the insert run after the login is gone).
+    const [signingOut, setSigningOut] = useState(false);
 
     const handleSave = async () => {
-      if (saving) return;
+      if (saving || signingOut) return;
       setErrorState(false);
       const name = normalizeName(firstName);
       const error = validateName(name); // same rule as the database (src/lib/name.ts)
@@ -80,6 +84,33 @@ export default function Setup(){
       }
     }
 
+    // For someone who signed in with the wrong email, or wants to stop before picking a gender
+    // (which can't be changed later). Nothing has been saved yet, so no confirmation is needed.
+    // No push token or reminders to clean up either: those only start on the map, after setup.
+    const handleSignOut = async () => {
+      if (saving || signingOut) return;
+      setSigningOut(true);
+      setErrorState(false);
+      setNameError("");
+      let leaving = false;
+      try {
+        if (await signOutThisPhone(supabase.auth)) {
+          // This screen navigates itself: the tabs layout, whose auth listener sends signed-out
+          // users to login, isn't mounted while setup is showing.
+          leaving = true;
+          router.replace("/login");
+          return;
+        }
+        setErrorState("Couldn't sign out. Check your connection and try again.");
+      } catch (e) {
+        console.log(e instanceof Error ? e.message : String(e));
+        setErrorState("Couldn't sign out. Try again.");
+      } finally {
+        // Stays true while leaving, so a second tap can't run during the screen change.
+        if (!leaving) setSigningOut(false);
+      }
+    };
+
     const selectedLabel = genderOptions.find(o => o.value === gender)?.label;
 
     return (
@@ -110,13 +141,23 @@ export default function Setup(){
         <Text style={styles.note}>This can’t be changed later</Text>
 
         {/* Disabled (and faded) until a gender is picked, same as before. */}
-        <Pressable style={[styles.saveButton, (!gender || saving) && styles.saveDisabled]} onPress={handleSave} disabled={!gender || saving}>
+        <Pressable style={[styles.saveButton, (!gender || saving || signingOut) && styles.saveDisabled]} onPress={handleSave} disabled={!gender || saving || signingOut}>
           {saving
             ? <ActivityIndicator color={colors.paper} />
             : <Text style={styles.saveText}>Save</Text>}
         </Pressable>
         {nameError && <Text style={styles.error}>{nameError}</Text>}
          {errorState && <Text style={styles.error}>{errorState}</Text>}
+
+        {/* Secondary, below Save: a plain text button so it doesn't compete with the main action. */}
+        <Pressable style={styles.signOutButton} onPress={handleSignOut} disabled={saving || signingOut}
+          accessibilityRole="button" accessibilityLabel="Sign out"
+          accessibilityHint="Goes back to the sign-in screen. Nothing is saved."
+          accessibilityState={{ disabled: saving || signingOut, busy: signingOut }}>
+          {signingOut
+            ? <ActivityIndicator color={colors.grey} />
+            : <Text style={[styles.signOutText, saving && styles.saveDisabled]}>Sign out</Text>}
+        </Pressable>
 
     </View> 
     );
@@ -182,6 +223,18 @@ const styles = StyleSheet.create({
   saveText: {
     color: colors.paper,
     fontSize: 16,
+    fontWeight: "600",
+  },
+  signOutButton: {
+    marginTop: 16,
+    paddingVertical: 8,     // bigger tap target than the text alone
+    paddingHorizontal: 16,
+    minHeight: 36,
+    justifyContent: "center",
+  },
+  signOutText: {
+    color: colors.grey,
+    fontSize: 15,
     fontWeight: "600",
   },
   error: {
