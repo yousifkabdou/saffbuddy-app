@@ -1,6 +1,6 @@
 import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
-import { supabase } from "@/lib/supabase";
+import { REQUEST_TIMEOUT_MS, supabase } from "@/lib/supabase";
 import { isOffline } from "@/lib/network";
 import { pushStepFor } from "@/lib/pushPermission";
 
@@ -10,18 +10,28 @@ const STORED_TOKEN_KEY = "saffbuddy.pushToken";
 
 // One sync at a time. The iOS prompt briefly sends the app to the background, and coming back
 // starts another sync (the map re-checks permissions whenever the app becomes active).
+// running: the whole sync, which Sign Out waits for. permissionSettled: just its first part.
 let running: Promise<void> | null = null;
+let permissionSettled: Promise<void> = Promise.resolve();
 
 // Ask for permission if the user has never answered, then save or remove this phone's token.
 // Runs on every launch and return to the app: tokens can change, and the user can turn
 // notifications on or off in iOS Settings. Never throws: refusing or a failure here must not
 // affect anything else in the app.
+// Resolves as soon as the permission is settled (asked and answered, or no need to ask); the
+// token is saved in the background. Callers only need the permission (to plan the reminders),
+// and a slow token save on bad Wi-Fi mustn't hold the reminders back.
 export function syncPushToken(): Promise<void> {
-  running ??= doSync().finally(() => { running = null; });
-  return running;
+  if (!running) {
+    let settle!: () => void;
+    permissionSettled = new Promise((resolve) => { settle = resolve; });
+    // settle() again at the end covers a sync that failed before reaching it.
+    running = doSync(settle).finally(() => { settle(); running = null; });
+  }
+  return permissionSettled;
 }
 
-async function doSync() {
+async function doSync(permissionDone: () => void) {
   try {
     let perm = await Notifications.getPermissionsAsync();
     let step = pushStepFor(perm);
@@ -29,6 +39,7 @@ async function doSync() {
       perm = await Notifications.requestPermissionsAsync();
       step = perm.granted ? "register" : "remove";
     }
+    permissionDone();
     if (step === "remove") {
       await removeStoredToken();
       return;
@@ -36,7 +47,7 @@ async function doSync() {
 
     // projectId tells Expo which app the token is for; it comes from app.json (extra.eas).
     const projectId = Constants.expoConfig?.extra?.eas?.projectId;
-    const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
+    const { data: token } = await withTimeout(Notifications.getExpoPushTokenAsync({ projectId }));
     const { error } = await supabase.rpc("register_push_token", { p_token: token });
     // Never log the token itself: it's the address for this phone's notifications.
     if (error) {
@@ -59,6 +70,18 @@ async function doSync() {
     // Expo Go, a simulator, or Expo's token service unreachable. Notifications just stay off.
     console.log("push setup failed:", e instanceof Error ? e.message : String(e));
   }
+}
+
+// The token fetch asks Expo's servers and has no timeout of its own: on bad Wi-Fi or a captive
+// portal it can wait forever, and Sign Out waits for this sync. Give up after the same time as
+// any other request (the Supabase calls already time out through fetchWithTimeout). A token that
+// arrives later is ignored: by then this sync has ended, and Sign Out may have deleted the row.
+function withTimeout<T>(promise: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error("push token request timed out")), REQUEST_TIMEOUT_MS);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
 // Delete this phone's token from the server, so the account's pushes stop coming here.

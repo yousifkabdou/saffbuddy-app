@@ -104,6 +104,8 @@ export default function Index() {
       }
       // Notifications next, only after the location prompt is answered, so two iOS prompts never
       // stack. Asks only the first time; otherwise it keeps this phone's push token up to date.
+      // Waits only for the permission: the token is saved in the background, so a slow save on
+      // bad Wi-Fi doesn't stop the reminders below being moved forward.
       await syncPushToken();
       // Then roll the prayer reminders forward. After the prompt, so a first-time user who just
       // said yes gets them now rather than on their next open. First fetch the account's "All
