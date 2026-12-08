@@ -1,7 +1,7 @@
 import { normalizeName, validateName } from "@/lib/name";
 import { isOffline } from "@/lib/network";
 import { NO_CONNECTION } from "@/lib/errors";
-import { setupOutcome } from "@/lib/setupOutcome";
+import { sessionCheck, setupOutcome } from "@/lib/setupOutcome";
 import { signOutThisPhone } from "@/lib/signOutThisPhone";
 import { supabase } from "@/lib/supabase";
 import { colors } from "@/theme";
@@ -51,17 +51,24 @@ export default function Setup(){
           setErrorState(NO_CONNECTION);
           return;
         }
-        const {data} = await supabase.auth.getSession();
-        const userID = data.session?.user.id;
-        if (!userID) {
-          // No session (signed out elsewhere, or it couldn't be refreshed): saving would be
-          // refused anyway, so go back to login instead of showing a confusing error.
+        const {data, error: sessionError} = await supabase.auth.getSession();
+        if (sessionError) console.log(sessionError.message);
+        // A refresh that failed on the network keeps the session on the phone, so stay here
+        // with a message; only a session that's really gone goes back to login (setupOutcome.ts).
+        const check = sessionCheck(data.session?.user.id, sessionError);
+        if ("error" in check) {
+          setErrorState(check.error);
+          return;
+        }
+        if ("go" in check) {
+          // Signed out elsewhere, or the refresh token was refused: saving would be refused
+          // anyway, so go back to login instead of showing a confusing error.
           leaving = true;
           router.replace("/login");
           return;
         }
         const {error:insertError} = await supabase.from("profiles")
-          .insert({id : userID, first_name: name, gender: gender});
+          .insert({id : check.userId, first_name: name, gender: gender});
         if (insertError) console.log(insertError.message);
 
         // New profile -> welcome screen; one that already existed -> home; otherwise a message.

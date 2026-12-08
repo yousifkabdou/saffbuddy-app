@@ -100,5 +100,9 @@ export function clearLocalReminders(): Promise<void> {
   startKnown = false;
   // The account's "All notifications" copy goes too; the phone-only switches stay (this phone's).
   forgetAllOnCopy();
-  return enqueue("clear reminders", () => Notifications.cancelAllScheduledNotificationsAsync());
+  enqueue("clear reminders", () => Notifications.cancelAllScheduledNotificationsAsync());
+  // Ones already shown too: a "Thompson Library at 1:40 PM" left in Notification Center would
+  // tell the next person where this account prays. A separate step, so it runs even if the
+  // cancel above fails. This also removes shown server pushes, which belonged to the account too.
+  return enqueue("clear shown notifications", () => Notifications.dismissAllNotificationsAsync());
 }

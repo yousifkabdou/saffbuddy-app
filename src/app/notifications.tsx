@@ -6,12 +6,13 @@ import {
 } from "@/lib/notificationStore";
 import { syncPushToken } from "@/lib/pushTokens";
 import { applyNotificationSwitches } from "@/lib/reminderScheduler";
+import { createServerSwitchSaves } from "@/lib/serverSwitchSaves";
 import { colors } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { GlassView } from "expo-glass-effect";
 import * as Notifications from "expo-notifications";
 import { useRouter } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, AppState, Linking, Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -30,20 +31,27 @@ export default function NotificationsScreen() {
   // Read once when the screen opens: it's on the phone, so it's there straight away.
   const [local, setLocal] = useState<LocalSwitches>(readLocalSwitches);
   const [permission, setPermission] = useState<Permission | null>(null);
-  // Saves go to the server one at a time, in the order the switches were flipped. Without this,
-  // flipping one off and on quickly could send two updates that arrive in the wrong order.
-  // A ref, not state: only the handlers use it, and changing it shouldn't re-render.
-  const saving = useRef<Promise<void>>(Promise.resolve());
+  // Saves the account switches one at a time and puts a switch back if its save fails
+  // (src/lib/serverSwitchSaves.ts). Made once per screen (useState's first value), since it
+  // remembers what the server has; everything it's given is stable across renders.
+  const [saves] = useState(() => createServerSwitchSaves<keyof ServerSwitches>({
+    save: saveServerSwitch,
+    show: (key, value) => setServer((s) => (s ? { ...s, [key]: value } : s)),
+    // The master switch also turns the phone's reminders off or back on.
+    onSaved: async (key) => { if (key === "enabled") await applyNotificationSwitches(); },
+    onFailed: () => Alert.alert("Couldn’t save", "Check your connection and try again."),
+  }));
 
   const load = useCallback(async () => {
     setFailed(false);
     const switches = await loadServerSwitches();
     if (switches) {
+      saves.loaded(switches);
       setServer(switches);
       // "All notifications" may have been changed on another phone: apply it to this one's reminders.
       applyNotificationSwitches();
     } else setFailed(true);
-  }, []);
+  }, [saves]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on open; state is only set after the await
@@ -70,26 +78,17 @@ export default function NotificationsScreen() {
     return () => sub.remove();
   }, [checkPermission]);
 
-  // Never asked yet (rare: the map asks first). Asks, saves the token, and plans the reminders.
+  // Never asked yet (rare: the map asks first). Asks, then plans the reminders; syncPushToken
+  // resolves once the user has answered, and saves the token in the background.
   const askPermission = async () => {
     await syncPushToken();
     await checkPermission();
     await applyNotificationSwitches();
   };
 
-  // A server switch: shown flipped straight away, put back if the save fails.
+  // A server switch: shown flipped straight away, put back to the server's value if the save fails.
   const setServerSwitch = (key: keyof ServerSwitches, value: boolean) => {
-    setServer((s) => (s ? { ...s, [key]: value } : s));
-    saving.current = saving.current.then(async () => {
-      if (await saveServerSwitch(key, value)) {
-        // The master switch also turns the phone's reminders off or back on.
-        if (key === "enabled") await applyNotificationSwitches();
-        return;
-      }
-      // Saves run in order, so the server still has the value from before this flip.
-      setServer((s) => (s ? { ...s, [key]: !value } : s));
-      Alert.alert("Couldn’t save", "Check your connection and try again.");
-    });
+    saves.flip(key, value);
   };
 
   // A phone-only switch: saved on the phone, then reminders scheduled or cancelled at once.
