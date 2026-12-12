@@ -2,6 +2,7 @@ import * as Notifications from "expo-notifications";
 import { LocalReminder, planPrayerReminders, prayerIdsToCancel, startIdsToCancel } from "@/lib/localReminders";
 import { effectiveLocalSwitches, wantedStartReminder } from "@/lib/notificationSettings";
 import { forgetAllOnCopy, readAllOnCopy, readLocalSwitches } from "@/lib/notificationStore";
+import { sessionCheck } from "@/lib/setupOutcome"; // same "offline vs really signed out" rule as setup
 import { supabase } from "@/lib/supabase";
 
 // Hands the reminders worked out in src/lib/localReminders.ts to iOS. Nothing here decides what
@@ -72,10 +73,15 @@ async function applyStartReminder(reminder: LocalReminder | null) {
 // check, through applyNotificationSwitches), so the plan keeps rolling forward. Drops the ones the
 // new plan no longer has, then schedules the plan; ids already pending are replaced, never doubled.
 async function applyPrayerReminders() {
-  // Refused, or signed out while this was waiting in the queue (sign-out during the map's
+  const { data, error } = await supabase.auth.getSession();
+  const session = sessionCheck(data.session?.user.id, error);
+  // Couldn't check (offline, or the token refresh failed on the network): auth-js keeps the login
+  // but returns no session for now. Not a sign-out, so leave the pending reminders as they are;
+  // the next open with a connection re-plans them (#94).
+  if ("error" in session) return;
+  // Refused, or really signed out while this was waiting in the queue (sign-out during the map's
   // permission check): plan nothing, which also clears any left over.
-  const { data } = await supabase.auth.getSession();
-  const wanted = data.session !== null && (await allowed());
+  const wanted = "userId" in session && (await allowed());
   const plan = wanted ? planPrayerReminders(new Date(), currentSwitches()) : [];
   const stale = prayerIdsToCancel(await pendingIds(), plan);
   for (const id of stale) await Notifications.cancelScheduledNotificationAsync(id);
