@@ -112,7 +112,7 @@ before update of email, email_change on auth.users
 for each row execute function public.keep_osu_email();
 
 -- 4. Cancel / Leave only before the join cutoff. The cutoff now lives in leave_request_as()
---    (joins.sql), and clients can't delete rows directly, so this step only removes the old
+--    (joiners.sql), and clients can't delete rows directly, so this step only removes the old
 --    delete policies (originally it re-created them with the cutoff).
 drop policy if exists "user can only delete their request" on public.requests;
 drop policy if exists "requesters cancel only before the join cutoff" on public.requests;

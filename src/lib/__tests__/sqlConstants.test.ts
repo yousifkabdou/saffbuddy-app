@@ -12,7 +12,7 @@ const sql = (file: string) => readFileSync(join(__dirname, "../../../supabase", 
 const minutesIn = (text: string, pattern: RegExp) => [...text.matchAll(pattern)].map((m) => Number(m[1]));
 
 describe("app time constants match the SQL", () => {
-  const joins = sql("joins.sql");
+  const joins = sql("joiners.sql");
   const requests = sql("requests.sql");
   const expiry = sql("expiry.sql");
 

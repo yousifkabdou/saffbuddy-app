@@ -95,7 +95,7 @@ describe("POST_TOO_SOON", () => {
   });
 });
 
-// #68: post_request() refuses a closed room with its own code (supabase/joins.sql).
+// #68: post_request() refuses a closed room with its own code (supabase/joiners.sql).
 describe("ROOM_CLOSED", () => {
   const error = { code: ROOM_CLOSED, message: "This room is closed" };
 

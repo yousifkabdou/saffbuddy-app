@@ -16,7 +16,7 @@ const read = (file) => readFileSync(join(dir, file), "utf8");
 
 // Order matters: each file uses tables or functions from the ones before it.
 const SCHEMA_ORDER = [
-  "profile.sql", "rooms.sql", "requests.sql", "joins.sql", "tally.sql",
+  "profile.sql", "rooms.sql", "requests.sql", "joiners.sql", "tally.sql",
   "expiry.sql", "live_updates.sql", "delete_account.sql", "verify_osu_email.sql", "push_tokens.sql", "notification_settings.sql", "pushes.sql", "heartbeat.sql", "post_cooldown.sql",
 ];
 // notification_settings.sql, pushes.sql, heartbeat.sql and post_cooldown.sql are schema files, not migrations; they're

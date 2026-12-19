@@ -31,7 +31,7 @@ grant insert (member, request_id) on public.joiners to authenticated;
 drop policy if exists "requesters cancel only before the join cutoff" on public.requests;
 drop policy if exists "joiners leave only before the join cutoff" on public.joiners;
 
--- Leave / cancel / handover (copied from joins.sql; src/lib/__tests__/sqlDrift.test.ts checks they match)
+-- Leave / cancel / handover (copied from joiners.sql; src/lib/__tests__/sqlDrift.test.ts checks they match)
 create or replace function public.leave_request_as(who uuid, enforce_cutoff boolean)
 returns text
 language plpgsql

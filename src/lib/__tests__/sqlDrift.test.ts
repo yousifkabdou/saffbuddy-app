@@ -62,7 +62,7 @@ function finalState() {
 }
 
 describe("the migrations and the schema files define the same SQL", () => {
-  const schema = ["profile.sql", "requests.sql", "joins.sql", "expiry.sql", "live_updates.sql",
+  const schema = ["profile.sql", "requests.sql", "joiners.sql", "expiry.sql", "live_updates.sql",
     "delete_account.sql", "verify_osu_email.sql"].map(sql).join("\n");
   const { fns, pols } = finalState();
 

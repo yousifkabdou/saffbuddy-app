@@ -43,7 +43,7 @@ export function leaveKind(isRequester: boolean, joiners: number): LeaveKind {
   return isRequester && joiners === 0 ? "cancel" : "leave";
 }
 
-// What leave_request() (supabase/joins.sql) answered for Leave/Cancel.
+// What leave_request() (supabase/joiners.sql) answered for Leave/Cancel.
 export type LeaveResult = "left" | "cancelled" | "handed_over" | "too_late" | null;
 
 // What the app does with that answer: whether the user is out of the request now, and what to tell them.

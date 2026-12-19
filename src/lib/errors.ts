@@ -14,7 +14,7 @@ export type AppError = { code?: string; message: string };
 export const UNIQUE_VIOLATION = "23505";     // a unique/primary key already exists (one request / one join per user)
 const FOREIGN_KEY_VIOLATION = "23503"; // the row it points at is gone (request cancelled or expired)
 const RLS_REFUSED = "42501";           // a row-level security policy said no
-// The one-role triggers (supabase/joins.sql) raise this when the user is already in the other
+// The one-role triggers (supabase/joiners.sql) raise this when the user is already in the other
 // table: a request while joined, or a join while holding a request.
 export const CHECK_VIOLATION = "23514";
 
@@ -36,7 +36,7 @@ export const HANDED_OVER_ERROR: AppError = { code: HANDED_OVER, message: "handed
 // Our own code, raised by check_post_cooldown() (supabase/post_cooldown.sql) when a user posts
 // again within POST_COOLDOWN_MINUTES of their last request (#67).
 export const POST_TOO_SOON = "SB429";
-// Our own code, raised by post_request() (supabase/joins.sql) when the room is closed (#68):
+// Our own code, raised by post_request() (supabase/joiners.sql) when the room is closed (#68):
 // it can close while the user is looking at it, before the app's copy of the rooms catches up.
 export const ROOM_CLOSED = "SB423";
 

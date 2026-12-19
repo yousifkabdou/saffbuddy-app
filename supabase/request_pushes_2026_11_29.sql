@@ -22,8 +22,8 @@ begin
   end if;
 end $$;
 
--- Leave / cancel / handover, now with pushes (copied from joins.sql; src/lib/__tests__/sqlDrift.test.ts checks they match)
--- BEGIN copy of joins.sql
+-- Leave / cancel / handover, now with pushes (copied from joiners.sql; src/lib/__tests__/sqlDrift.test.ts checks they match)
+-- BEGIN copy of joiners.sql
 create or replace function public.leave_request_as(who uuid, enforce_cutoff boolean)
 returns text
 language plpgsql

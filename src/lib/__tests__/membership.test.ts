@@ -55,7 +55,7 @@ describe("membership", () => {
   });
 });
 
-// The red button's wording follows what leave_request() (supabase/joins.sql) will do.
+// The red button's wording follows what leave_request() (supabase/joiners.sql) will do.
 describe("leaveKind", () => {
   it("a requester alone cancels (the request is deleted for everyone)", () => {
     expect(leaveKind(true, 0)).toBe("cancel");
@@ -109,7 +109,7 @@ describe("joinableInRoom", () => {
   });
 });
 
-// What the app does with leave_request()'s answer (supabase/joins.sql).
+// What the app does with leave_request()'s answer (supabase/joiners.sql).
 describe("leaveOutcome", () => {
   it("left and cancelled: out of it, no message", () => {
     expect(leaveOutcome("left", "leave")).toEqual({ out: true, error: null });
