@@ -149,6 +149,11 @@ export default function Index() {
   const canLeave = leavingRow !== undefined && !isInProgress(leavingRow.start_time, now);
   const mode = panelMode === "leave" && !canLeave ? "buttons" : panelMode;
 
+  // Whether the selected room takes new requests (#68). Read from the latest rooms list, not the
+  // copy saved when the panel opened: after a "room is closed" refusal the list is reloaded, and
+  // the open panel should switch to "Closed right now" without being reopened.
+  const selectedOpen = selectedRoom !== null && (rooms.find((r) => r.id === selectedRoom.id) ?? selectedRoom).is_open;
+
   // Whether the selected room has any requests that haven't expired, for the "Check current requests" link.
   // Checked against the clock (not just the list) so the link disappears once the last one expires.
   const roomHasRequests = selectedRoom !== null &&
@@ -267,8 +272,8 @@ export default function Index() {
       anchor={zoomedOut ? { x: 0.5, y: 0.5 } : { x: 0.5, y: 1 }}
       zIndex={selectedRoom?.id === room.id ? OPEN_ROOM_Z_INDEX : restingZIndex[room.id]}>
         {zoomedOut
-          ? <MarkerDot selected={selectedRoom?.id === room.id} />
-          : <MarkerPin selected={selectedRoom?.id === room.id} />}
+          ? <MarkerDot selected={selectedRoom?.id === room.id} closed={!room.is_open} />
+          : <MarkerPin selected={selectedRoom?.id === room.id} closed={!room.is_open} />}
       </Marker>
     ))}
       </MapView>
@@ -306,7 +311,7 @@ export default function Index() {
 
         <View style={styles.header}>
           <View style={styles.logo}>
-            <MarkerPin selected={false} height={60} />
+            <MarkerPin selected={false} closed={!selectedOpen} height={60} />
           </View>
           <Text style={styles.name}>{selectedRoom.building}</Text>
         </View>
@@ -414,6 +419,12 @@ export default function Index() {
               {formatTime(joinableHere.start_time)} · {(counts[joinableHere.id] ?? 0) + 1} going
             </Text>
           </Pressable>
+          : !selectedOpen ?
+          // #68: a closed room takes no new requests (the database refuses them too). A request
+          // already here when it closed still shows Join, Leave or Done above: it runs its course.
+          <View style={[styles.requestButton, styles.closedButton]} accessible accessibilityLabel="Closed right now">
+            <Text style={styles.requestText}>Closed right now</Text>
+          </View>
           :
           // Not offered until the first load is in (the user may already have a request that hasn't
           // arrived yet), nor while an action is on its way (a post shows the spinner here).
@@ -425,7 +436,7 @@ export default function Index() {
           </Pressable>}
         </View>}
         {/* Only alongside the Join button above: a different start time is a separate group. */}
-        {mode === "buttons" && joinableHere && loaded && !busy && !hereRequestRow && !hereJoinedRow && !hereFinishingRow &&
+        {mode === "buttons" && selectedOpen && joinableHere && loaded && !busy && !hereRequestRow && !hereJoinedRow && !hereFinishingRow &&
         <Pressable style={styles.startAnother} onPress={() => { if (!explainAlreadyInRequest("request")) setPanelMode("picker"); }}
           accessibilityRole="button">
           <Text style={styles.requestsLink}>Start another request</Text>
@@ -600,6 +611,9 @@ const styles = StyleSheet.create({
   doneButton: {
     backgroundColor: colors.success,   // green: the prayer is happening, nothing to warn about
     paddingHorizontal: 16,
+  },
+  closedButton: {
+    backgroundColor: colors.greyLight, // greyed out: nothing to tap (still 4.5:1 with white text)
   },
   finishingButton: {
     backgroundColor: colors.grey,   // grey: nothing to do but wait (dark enough for white text)

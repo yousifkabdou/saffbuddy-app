@@ -132,7 +132,10 @@ function RoomSection({ group, open, onToggle, onOpenOnMap, onLayout }: {
         <View style={styles.headerText}>
           <Text style={styles.name}>{room.building}</Text>
           <Text style={styles.description}>{`${room.floor}, Room ${room.room_num}`}</Text>
-          {!hasRequests && <Text style={styles.emptyRoom}>(No requests, click on location to request)</Text>}
+          {/* #68: a closed room takes no new requests; any already in it still show and can be joined. */}
+          {!hasRequests && <Text style={styles.emptyRoom}>
+            {room.is_open ? "(No requests, click on location to request)" : "(Closed right now)"}
+          </Text>}
         </View>
         {hasRequests &&
         <Ionicons name={open ? "chevron-up" : "chevron-down"} size={20} color={colors.grey} style={styles.chevron} />}

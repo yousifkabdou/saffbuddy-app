@@ -36,6 +36,9 @@ export const HANDED_OVER_ERROR: AppError = { code: HANDED_OVER, message: "handed
 // Our own code, raised by check_post_cooldown() (supabase/post_cooldown.sql) when a user posts
 // again within POST_COOLDOWN_MINUTES of their last request (#67).
 export const POST_TOO_SOON = "SB429";
+// Our own code, raised by post_request() (supabase/joins.sql) when the room is closed (#68):
+// it can close while the user is looking at it, before the app's copy of the rooms catches up.
+export const ROOM_CLOSED = "SB423";
 
 const ALREADY_STARTED_MESSAGE ="It's already started. Tap Done when you've prayed.";
 
@@ -57,6 +60,7 @@ export function actionErrorMessage(action: RequestAction, error: AppError): stri
       if (error.code === RLS_REFUSED) return "Couldn't post your request. You may already be in another request.";
       if (error.code === CHECK_VIOLATION) return "You're already in another request. Leave it to post one.";
       if (error.code === POST_TOO_SOON) return `You can request again ${POST_COOLDOWN_MINUTES} minutes after your last request.`;
+      if (error.code === ROOM_CLOSED) return "This room is closed right now.";
       return "Couldn't post your request. Try again.";
     case "join":
       if (error.code === UNIQUE_VIOLATION) return "You're already in a request. Leave it to join this one.";

@@ -24,8 +24,8 @@ const SCHEMA_ORDER = [
 // for #51, and the last two once each to add them).
 const MIGRATIONS = ["hardening_2026_11_23.sql", "handover_2026_11_28.sql", "request_pushes_2026_11_29.sql",
   "notification_settings.sql", "pushes.sql", "invite_list_2026_12_04.sql", "heartbeat.sql", "tests/local/cancel_cooldown_as_run_live.sql", "undo_cancel_cooldown_2026_12_06.sql",
-  "undo_cancel_cooldown_2026_12_06.sql", "post_cooldown.sql"];
-const CHECKS = ["security_checks.sql", "expiry_checks.sql", "delete_account_checks.sql", "live_updates_checks.sql", "overnight_checks.sql", "handover_checks.sql", "push_tokens_checks.sql", "push_checks.sql", "request_pushes_checks.sql", "notification_settings_checks.sql", "notification_switch_pushes_checks.sql", "invite_checks.sql", "heartbeat_checks.sql", "post_cooldown_checks.sql"];
+  "undo_cancel_cooldown_2026_12_06.sql", "post_cooldown.sql", "closed_rooms_2026_12_18.sql"];
+const CHECKS = ["security_checks.sql", "expiry_checks.sql", "delete_account_checks.sql", "live_updates_checks.sql", "overnight_checks.sql", "handover_checks.sql", "push_tokens_checks.sql", "push_checks.sql", "request_pushes_checks.sql", "notification_settings_checks.sql", "notification_switch_pushes_checks.sql", "invite_checks.sql", "heartbeat_checks.sql", "post_cooldown_checks.sql", "closed_rooms_checks.sql"];
 
 // Merged but not yet run on the live project, each with the check file that only works once it
 // is. The other checks also run on a database without these files, the way live is now: the

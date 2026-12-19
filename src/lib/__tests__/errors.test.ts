@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@jest/globals";
-import { actionErrorMessage, ALREADY_STARTED_ERROR, HANDED_OVER_ERROR, isNetworkError, NOTHING_DELETED_ERROR, POST_TOO_SOON } from "@/lib/errors";
+import { actionErrorMessage, ALREADY_STARTED_ERROR, HANDED_OVER_ERROR, isNetworkError, NOTHING_DELETED_ERROR, POST_TOO_SOON, ROOM_CLOSED } from "@/lib/errors";
 import { OFFLINE_ERROR } from "@/lib/network";
 
 const NO_CONNECTION = "No connection. Check your internet and try again.";
@@ -88,6 +88,19 @@ describe("POST_TOO_SOON", () => {
 
   it("explains the wait", () => {
     expect(actionErrorMessage("post", error)).toBe("You can request again 2 minutes after your last request.");
+  });
+
+  it("is not mistaken for a network error", () => {
+    expect(isNetworkError(error)).toBe(false);
+  });
+});
+
+// #68: post_request() refuses a closed room with its own code (supabase/joins.sql).
+describe("ROOM_CLOSED", () => {
+  const error = { code: ROOM_CLOSED, message: "This room is closed" };
+
+  it("says the room is closed", () => {
+    expect(actionErrorMessage("post", error)).toBe("This room is closed right now.");
   });
 
   it("is not mistaken for a network error", () => {

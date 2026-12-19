@@ -75,6 +75,7 @@ with check (gender = (select gender from profiles where id = auth.uid())
 and (start_time between now() + interval '4 minutes' and now() + interval '46 minutes') -- app offers 5-45 min; 1 min slack each side for request delay
 and requester = auth.uid()
 and (gender = (select gender from rooms where id = requests.room_id) or exists (select gender from rooms where id = requests.room_id and gender is null))
+and exists (select 1 from rooms where id = requests.room_id and is_open) -- #68: no new requests in a closed room
 and (public.check_for_member_request() is null)
 );
 
@@ -93,6 +94,10 @@ declare
 begin
   if minutes is null or minutes not in (5, 10, 15, 30, 45) then
     raise exception 'minutes must be 5, 10, 15, 30 or 45' using errcode = '22023';
+  end if;
+  -- #68: a clear error for a closed room. The insert policy refuses it anyway; this only names why.
+  if exists (select 1 from public.rooms r where r.id = room and not r.is_open) then
+    raise exception 'This room is closed' using errcode = 'SB423';
   end if;
   insert into public.requests (room_id, requester, gender, start_time)
   values (room, auth.uid(), (select gender from public.profiles where id = auth.uid()),
