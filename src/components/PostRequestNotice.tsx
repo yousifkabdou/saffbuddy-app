@@ -12,8 +12,11 @@ const WAIT_SECONDS = 3;
 // nobody should find that out by being refused.
 // The parent renders it only while a post is pending, so every time it appears it's a fresh
 // component and the countdown starts again from WAIT_SECONDS.
-export default function PostRequestNotice({ busy, onRequest, onBack }: {
+// warning, when given, is about the building's usual hours (src/lib/buildingHours.ts): shown
+// first, in bold, since it's the part specific to this request. It never stops the post.
+export default function PostRequestNotice({ busy, warning, onRequest, onBack }: {
   busy: boolean;          // a request action is already running: Request waits for it
+  warning?: string | null;
   onRequest: () => void;
   onBack: () => void;
 }) {
@@ -36,6 +39,7 @@ export default function PostRequestNotice({ busy, onRequest, onBack }: {
       <View style={styles.backdrop}>
         <View style={styles.card} accessibilityViewIsModal>
           <Text style={styles.title}>Heads up</Text>
+          {warning && <Text style={[styles.body, styles.warning]}>{warning}</Text>}
           <Text style={styles.body}>
             If you cancel, you can&apos;t request again until {POST_COOLDOWN_MINUTES} minutes after this one.
           </Text>
@@ -89,6 +93,9 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     color: colors.ink,
     marginTop: 8,
+  },
+  warning: {
+    fontWeight: "bold",
   },
   buttons: {
     flexDirection: "row",

@@ -7,6 +7,7 @@ import { useSharedRequests } from "@/context/RequestsContext";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { PrayerRequest } from "@/data/request";
 import { Room } from "@/data/room";
+import { isOpenNow, startWarning, todayHoursLabel } from "@/lib/buildingHours";
 import { openDirections } from "@/lib/directions";
 import { formatTime, freeAgainAt, isExpired, isInProgress, START_OFFSETS } from "@/lib/requestTime";
 import { joinableInRoom } from "@/lib/membership";
@@ -60,7 +61,9 @@ export default function Index() {
   const [panelMode, setPanelMode] = useState<"buttons" | "picker" | "leave">("buttons");
   // A time picked but not posted yet: the "can't cancel for 2 minutes" notice is showing (#67).
   // Holds the room too, so the post goes to the room the time was picked for.
-  const [pendingPost, setPendingPost] = useState<{ roomId: string; minutes: number } | null>(null);
+  // warning: the building-hours warning for that start time (null if none), worked out when the
+  // time is picked so the notice shows it while the user decides.
+  const [pendingPost, setPendingPost] = useState<{ roomId: string; minutes: number; warning: string | null } | null>(null);
   // Location (docs/adr/0002): the map draws the blue dot. The latest position is kept in a ref,
   // in memory only, so the recenter button can move the map. Never put it in state/context,
   // log it, or send it anywhere.
@@ -153,6 +156,14 @@ export default function Index() {
   // copy saved when the panel opened: after a "room is closed" refusal the list is reloaded, and
   // the open panel should switch to "Closed right now" without being reopened.
   const selectedOpen = selectedRoom !== null && (rooms.find((r) => r.id === selectedRoom.id) ?? selectedRoom).is_open;
+
+  // A pin is grey when the room is closed (#68) or its building is usually shut right now (its
+  // hours, src/data/buildingHours.ts). Hours only grey it: posting there still works, with a warning.
+  // `now` ticks every 30 s, so pins change colour at opening and closing time on their own.
+  const looksShut = (room: Room) => !room.is_open || isOpenNow(room.building, new Date(now)) === false;
+  // "Hours today: 7:00 AM – 5:00 PM" under the room name. Not for a room closed outright (its
+  // button already says so), nor for a building with no hours.
+  const hoursLabel = selectedRoom !== null && selectedOpen ? todayHoursLabel(selectedRoom.building, new Date(now)) : null;
 
   // Whether the selected room has any requests that haven't expired, for the "Check current requests" link.
   // Checked against the clock (not just the list) so the link disappears once the last one expires.
@@ -272,8 +283,8 @@ export default function Index() {
       anchor={zoomedOut ? { x: 0.5, y: 0.5 } : { x: 0.5, y: 1 }}
       zIndex={selectedRoom?.id === room.id ? OPEN_ROOM_Z_INDEX : restingZIndex[room.id]}>
         {zoomedOut
-          ? <MarkerDot selected={selectedRoom?.id === room.id} closed={!room.is_open} />
-          : <MarkerPin selected={selectedRoom?.id === room.id} closed={!room.is_open} />}
+          ? <MarkerDot selected={selectedRoom?.id === room.id} closed={looksShut(room)} />
+          : <MarkerPin selected={selectedRoom?.id === room.id} closed={looksShut(room)} />}
       </Marker>
     ))}
       </MapView>
@@ -326,6 +337,7 @@ export default function Index() {
             <Text style={styles.requestsLink}>Check current requests</Text>
           </Pressable>}
         </View>
+        {hoursLabel !== null && <Text style={styles.hoursText}>{hoursLabel}</Text>}
 
         {/* Confirm before leaving others behind: a joiner leaving, or a requester handing over.
             A requester alone cancels without asking (nobody else is affected). */}
@@ -348,7 +360,11 @@ export default function Index() {
         <View style={styles.actions}>
           <Text style={styles.whenText}>When?</Text>
           {START_OFFSETS.map((minutes) => (
-            <Pressable key={minutes} style={styles.timeButton} disabled={busy} onPress={() => setPendingPost({ roomId: selectedRoom.id, minutes })}>
+            <Pressable key={minutes} style={styles.timeButton} disabled={busy} onPress={() => setPendingPost({
+              roomId: selectedRoom.id, minutes,
+              // The server sets the real start from its own clock; the phone's is close enough to warn with.
+              warning: startWarning(selectedRoom.building, new Date(Date.now() + minutes * 60_000), new Date()),
+            })}>
               <Text style={styles.timeText}>{minutes}</Text>
               <Text style={styles.timeUnit} numberOfLines={1} adjustsFontSizeToFit>min</Text>
             </Pressable>
@@ -446,6 +462,7 @@ export default function Index() {
       {pendingPost &&
       <PostRequestNotice
         busy={busy}
+        warning={pendingPost.warning}
         onRequest={() => {
           setPendingPost(null);
           setPanelMode("buttons");
@@ -535,6 +552,10 @@ const styles = StyleSheet.create({
   },
   description: {
     color: colors.grey,
+  },
+  hoursText: {
+    color: colors.grey,
+    marginTop: 4,
   },
   startAnother: {
     alignSelf: "center",
