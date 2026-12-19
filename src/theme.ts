@@ -13,4 +13,5 @@ export const colors = {
   success: "#1e8e3e",   // green: the prayer is happening (kept as a status colour)
   marker: "#bb0000",         // map pins and dots
   markerSelected: "#666666", // the open room's pin or dot
+  markerClosed: "#a8a8a8",   // a closed room's pin or dot (#68): pale, so it reads as unavailable
 };

@@ -2,13 +2,14 @@ import { colors } from "@/theme";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 
 // Map pin with a mosque dome. Drawn as SVG (not an image) so its colours can change.
-// Colours come from the theme: colors.marker normally, colors.markerSelected for the open room.
+// Colours come from the theme: colors.marker normally, colors.markerSelected for the open room,
+// colors.markerClosed for a closed room (#68). Selected wins, so the open room always stands out.
 // height sets the size; the width keeps the pin's shape.
 // color / iconColor override the theme (e.g. a white pin on the scarlet login logo).
-export default function MarkerPin({ selected, height = 44, color, iconColor }: {
-  selected: boolean; height?: number; color?: string; iconColor?: string;
+export default function MarkerPin({ selected, closed = false, height = 44, color, iconColor }: {
+  selected: boolean; closed?: boolean; height?: number; color?: string; iconColor?: string;
 }) {
-  const pin = color ?? (selected ? colors.markerSelected : colors.marker);
+  const pin = color ?? markerColor(selected, closed);
   const icon = iconColor ?? colors.paper; // circle behind the dome
   return (
     <Svg width={(height * 40) / 52} height={height} viewBox="0 0 40 52">
@@ -30,10 +31,15 @@ export default function MarkerPin({ selected, height = 44, color, iconColor }: {
 
 // Small dot used instead of the pin when the map is zoomed out, so nearby rooms don't overlap.
 // Same colours as the pin, with a white edge so it stands out on the map.
-export function MarkerDot({ selected }: { selected: boolean }) {
+export function MarkerDot({ selected, closed = false }: { selected: boolean; closed?: boolean }) {
   return (
     <Svg width={14} height={14} viewBox="0 0 14 14">
-      <Circle cx={7} cy={7} r={5.5} fill={selected ? colors.markerSelected : colors.marker} stroke={colors.paper} strokeWidth={1.5} />
+      <Circle cx={7} cy={7} r={5.5} fill={markerColor(selected, closed)} stroke={colors.paper} strokeWidth={1.5} />
     </Svg>
   );
+}
+
+function markerColor(selected: boolean, closed: boolean) {
+  if (selected) return colors.markerSelected;
+  return closed ? colors.markerClosed : colors.marker;
 }

@@ -1,7 +1,7 @@
 import { Room } from "@/data/room";
 import { useRequests } from "@/hooks/useRequests";
 import { useRetryWhenBack } from "@/hooks/useRetryWhenBack";
-import { actionErrorMessage } from "@/lib/errors";
+import { actionErrorMessage, ROOM_CLOSED } from "@/lib/errors";
 import { isOffline } from "@/lib/network";
 import { membership } from "@/lib/membership";
 import { startReminderFor } from "@/lib/localReminders";
@@ -41,9 +41,20 @@ function useSharedRequestsState() {
     if (toastTimer.current) clearTimeout(toastTimer.current);
   }, []);
 
+  // The rooms only load at launch, so a room closed since then still looks open here (#68).
+  // When the server says it's closed, reload them so the map greys it out. If this reload fails,
+  // nothing changes: the toast has already said the room is closed.
+  const refreshRooms = async () => {
+    const { data, error } = await supabase.from("rooms").select("*");
+    if (!error) setRooms(data);
+  };
+
   // gender (loaded below from profiles) picks the live-update channel.
   // A failed post/join/leave/cancel becomes a toast with a message for that action (src/lib/errors.ts).
-  const requestsState = useRequests(gender, (action, error) => showToast(actionErrorMessage(action, error)));
+  const requestsState = useRequests(gender, (action, error) => {
+    showToast(actionErrorMessage(action, error));
+    if (error.code === ROOM_CLOSED) refreshRooms();
+  });
   const { requests, leaveAction, myRequestId, myJoinedId, joinRequest, requestsFailed, joinsFailed, loadRequests, loadJoins } = requestsState;
   const [now, setNow] = useState(() => Date.now()); // the clock, refreshed every 30s so time-based UI updates on its own
   // Counts returns to the app, so the start reminder can be checked again then (the user may have
