@@ -58,7 +58,7 @@ $$;
 revoke execute on function public.ping_request_change() from public, anon, authenticated;
 
 -- Clients have no update on requests or joiners. The one update is a handover
--- (leave_request_as in joins.sql), which changes requester: every open screen
+-- (leave_request_as in joiners.sql), which changes requester: every open screen
 -- must refetch, so the new requester sees "Yours" (added 2026-11-28).
 -- drop first so this file is safe to run again.
 drop trigger if exists ping_on_request_change on public.requests;

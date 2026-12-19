@@ -116,7 +116,7 @@ export function useRequests(
   };
 
   // Called with the room to post in and one of START_OFFSETS (src/lib/requestTime.ts).
-  // post_request() (supabase/joins.sql) fills in the start time from the server's clock, plus the
+  // post_request() (supabase/joiners.sql) fills in the start time from the server's clock, plus the
   // user's id and gender from their login, so a phone clock that's a few minutes off can't make
   // the insert policy refuse it, and a gender that failed to load here doesn't matter.
   const postRequest = (roomID: string, minutes: number) => runAction(async () => {
@@ -164,7 +164,7 @@ export function useRequests(
   // messages below agree.
   const leaveAction = leaveKind(myRequestId !== null, myRequestId ? counts[myRequestId] ?? 0 : 0);
 
-  // Leave, Cancel and handover are one database call: leave_request() (supabase/joins.sql) looks at
+  // Leave, Cancel and handover are one database call: leave_request() (supabase/joiners.sql) looks at
   // who the user is in the request right then. A requester with joiners hands it over to the
   // earliest joiner, a requester alone cancels it, a joiner leaves. Clients can't delete rows
   // directly, so the handover can't be skipped.

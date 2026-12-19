@@ -8,7 +8,7 @@
 
    What changes for who can see or write what:
    - Cancel (leave_request()) works at once again for a requester alone: no 'too_soon'.
-     leave_request_as() becomes exactly the copy in joins.sql (sqlDrift.test.ts checks).
+     leave_request_as() becomes exactly the copy in joiners.sql (sqlDrift.test.ts checks).
    - requests.posted_at, and the trigger that set it, are removed. That deletes the posting times of
      current requests; nothing else used them.
    Nothing else changes. Leaving, handover, the join cutoff and account deletion work as before.

@@ -8,7 +8,7 @@
    Safe to run again: every step adds if missing or replaces.
    Running handover_2026_11_28.sql or request_pushes_2026_11_29.sql again would put back a
    leave_request_as() without the cooldown, with no error. If that ever happens, run this again after.
-   Same SQL as requests.sql (posted_at, set_posted_at) and joins.sql (leave_request_as);
+   Same SQL as requests.sql (posted_at, set_posted_at) and joiners.sql (leave_request_as);
    sqlDrift.test.ts checks they match.
 
    Why: every new request pushes everyone of that gender who isn't in a request, and a requester

@@ -4,7 +4,7 @@ import { formatCampusTime } from "@/lib/campusTime";
 // they're worked out from the start time and the current clock.
 
 // Start time choices, in minutes from now. No "Now": a request needs a few minutes for anyone
-// to see it and walk over. Must match the list in post_request() (supabase/joins.sql), and fit
+// to see it and walk over. Must match the list in post_request() (supabase/joiners.sql), and fit
 // inside the requests insert policy's 4-46 minute window.
 export const START_OFFSETS = [5, 10, 15, 30, 45];
 

@@ -1,6 +1,6 @@
 /* Closed rooms (#68), 2026-12-18. Run ONCE on the live project in the SQL Editor, as a whole.
    Safe to run again: it drops and re-creates the policy and replaces the function.
-   Same SQL as in joins.sql (sqlDrift.test.ts checks they match).
+   Same SQL as in joiners.sql (sqlDrift.test.ts checks they match).
 
    What changes for who can see or write what:
    - Nobody can post a new request in a room whose is_open is false, whether through

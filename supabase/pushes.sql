@@ -2,7 +2,7 @@
    service, which passes it on to Apple (APNs). Kinds: "joined" (#48), and "new_request", "left" and
    "now_yours" (#49), the last two with an "_alone" variant. All go through send_push().
    Who gets each one is in push_on_join, push_on_request, push_on_leave and push_on_handover below;
-   leaves and handovers are sent from leave_request_as() in joins.sql, the one way out of a request.
+   leaves and handovers are sent from leave_request_as() in joiners.sql, the one way out of a request.
 
    Why pg_net and not an Edge Function: everything stays in SQL, so who gets what is tested by
    npm test (supabase/tests/push_checks.sql, with pg_net stubbed), and there's no extra service
@@ -208,7 +208,7 @@ revoke execute on function public.send_push(uuid[], text, uuid) from public, ano
 
 
 /* "Someone joined": to the request's requester only. Not the joiner (they can't be the requester:
-   one_role_on_join in joins.sql), nobody else, and never a requester whose gender isn't the
+   one_role_on_join in joiners.sql), nobody else, and never a requester whose gender isn't the
    request's (the join policy already makes that impossible; this keeps it true regardless).
 
    security definer: the joiner can't read the requester (requests.requester isn't granted) or
@@ -330,7 +330,7 @@ $$;
 revoke execute on function public.request_member_ids(uuid) from public, anon, authenticated;
 
 
-/* "Someone left" (#49): after a joiner leaves (leave_request_as in joins.sql, which is also how
+/* "Someone left" (#49): after a joiner leaves (leave_request_as in joiners.sql, which is also how
    account deletion leaves), to everyone still in the request. If only one person is left, they
    get "Everyone else left" instead. Expiry and cascade deletes don't go through leave_request_as,
    so they send nothing.
@@ -379,7 +379,7 @@ revoke execute on function public.push_on_leave(uuid, uuid, timestamptz) from pu
 
 
 /* Handover (#49): the requester left a request with joiners and new_requester now holds it
-   (leave_request_as in joins.sql). The new requester gets "This request is now yours" (the alone
+   (leave_request_as in joiners.sql). The new requester gets "This request is now yours" (the alone
    variant if nobody else is left); every other joiner gets "Someone left", the same push as for
    a joiner leaving, since joiners can't see who the requester was.
    "now yours" ignores the "someone leaves" switch (#51): nobody should miss becoming responsible
