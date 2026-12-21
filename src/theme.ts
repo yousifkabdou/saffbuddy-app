@@ -12,6 +12,6 @@ export const colors = {
   line: "#dddddd",      // borders and dividers
   success: "#1e8e3e",   // green: the prayer is happening (kept as a status colour)
   marker: "#bb0000",         // map pins and dots
-  markerSelected: "#666666", // the open room's pin or dot
+  markerSelected: "#000000", // the open room's pin or dot: black, so it can't be mistaken for a closed (grey) one
   markerClosed: "#a8a8a8",   // a closed room's pin or dot (#68): pale, so it reads as unavailable
 };
