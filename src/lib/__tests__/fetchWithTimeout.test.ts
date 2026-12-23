@@ -37,12 +37,15 @@ describe("fetchWithTimeout", () => {
     jest.useFakeTimers();
     global.fetch = hangingFetch() as unknown as typeof fetch;
     const result = fetchWithTimeout("https://example.invalid/x");
-    jest.advanceTimersByTime(REQUEST_TIMEOUT_MS - 1);
     let settled = false;
     result.catch(() => {}).finally(() => { settled = true; });
-    await Promise.resolve();
+    // The Async version also lets pending promise callbacks run after the timers fire. A single
+    // `await Promise.resolve()` didn't: an early abort needs several hops to reach `settled`, so a
+    // too-short timeout still passed this check (audit F5).
+    await jest.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS - 1);
     expect(settled).toBe(false); // not yet
-    jest.advanceTimersByTime(1);
+    await jest.advanceTimersByTimeAsync(1);
+    expect(settled).toBe(true); // aborted right at the limit
     await expect(result).rejects.toMatchObject({ name: "AbortError" });
   });
 
