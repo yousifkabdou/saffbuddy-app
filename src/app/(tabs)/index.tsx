@@ -161,9 +161,9 @@ export default function Index() {
   // hours, src/data/buildingHours.ts). Hours only grey it: posting there still works, with a warning.
   // `now` ticks every 30 s, so pins change colour at opening and closing time on their own.
   const looksShut = (room: Room) => !room.is_open || isOpenNow(room.building, new Date(now)) === false;
-  // "Hours today: 7:00 AM – 5:00 PM" under the room name. Not for a room closed outright (its
-  // button already says so), nor for a building with no hours.
-  const hoursLabel = selectedRoom !== null && selectedOpen ? todayHoursLabel(selectedRoom.building, new Date(now)) : null;
+  // "Hours today: 7:00 AM – 5:00 PM" under the room name. Shown for a closed room too (#102), so
+  // students still see the building's hours. null for a building with no hours listed.
+  const hoursLabel = selectedRoom !== null ? todayHoursLabel(selectedRoom.building, new Date(now)) : null;
 
   // Whether the selected room has any requests that haven't expired, for the "Check current requests" link.
   // Checked against the clock (not just the list) so the link disappears once the last one expires.
@@ -337,6 +337,9 @@ export default function Index() {
             <Text style={styles.requestsLink}>Check current requests</Text>
           </Pressable>}
         </View>
+        {/* #102: "Closed" above the hours. Needed most when a closed room still has a request:
+            the button below then offers Join, and nothing else would say the room is closed. */}
+        {!selectedOpen && <Text style={styles.closedText}>(Closed)</Text>}
         {hoursLabel !== null && <Text style={styles.hoursText}>{hoursLabel}</Text>}
 
         {/* Confirm before leaving others behind: a joiner leaving, or a requester handing over.
@@ -555,6 +558,11 @@ const styles = StyleSheet.create({
   },
   hoursText: {
     color: colors.grey,
+    marginTop: 4,
+  },
+  closedText: {
+    color: colors.ink,
+    fontWeight: "bold",
     marginTop: 4,
   },
   startAnother: {
