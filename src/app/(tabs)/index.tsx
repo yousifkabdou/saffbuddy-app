@@ -339,7 +339,7 @@ export default function Index() {
         </View>
         {/* #102: "Closed" above the hours. Needed most when a closed room still has a request:
             the button below then offers Join, and nothing else would say the room is closed. */}
-        {!selectedOpen && <Text style={styles.closedText}>Closed</Text>}
+        {!selectedOpen && <Text style={styles.closedText}>(Closed)</Text>}
         {hoursLabel !== null && <Text style={styles.hoursText}>{hoursLabel}</Text>}
 
         {/* Confirm before leaving others behind: a joiner leaving, or a requester handing over.

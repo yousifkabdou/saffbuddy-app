@@ -134,16 +134,14 @@ function RoomSection({ group, open, onToggle, onOpenOnMap, onLayout }: {
           <Text style={styles.description}>{`${room.floor}, Room ${room.room_num}`}</Text>
           {/* #68: a closed room takes no new requests; any already in it still show and can be joined.
               So "Closed" shows even when it has requests (#102): you can join, but not post there. */}
-          {!room.is_open && <Text style={styles.closed}>Closed</Text>}
+          {!room.is_open && <Text style={styles.closed}>(Closed)</Text>}
           {room.is_open && !hasRequests &&
           <Text style={styles.emptyRoom}>(No requests, click on location to request)</Text>}
         </View>
         {hasRequests &&
         <Ionicons name={open ? "chevron-up" : "chevron-down"} size={20} color={colors.grey} style={styles.chevron} />}
-        {/* Grey only for a room closed outright (is_open false, #102), in the map's closed-pin grey.
-            Unlike map pins it stays scarlet outside building hours (user's choice). Directions still work. */}
         <Pressable style={styles.directionsButton} onPress={() => openDirections(room)}>
-          <Ionicons name="location" size={22} color={room.is_open ? colors.scarlet : colors.markerClosed} />
+          <Ionicons name="location" size={22} color={colors.scarlet} />
         </Pressable>
       </Pressable>
 
